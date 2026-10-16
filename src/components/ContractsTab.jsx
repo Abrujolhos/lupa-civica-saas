@@ -1,0 +1,241 @@
+import React, { useState } from 'react';
+import { Search, ShieldAlert, Download, AlertCircle, CheckCircle2, Clock, X, Code, LayoutGrid, List, FileSpreadsheet, ExternalLink } from 'lucide-react';
+import { JSONTree } from 'react-json-tree';
+
+export default function ContractsTab({ contracts = [] }) {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [riskFilter, setRiskFilter] = useState('ALL');
+  const [viewMode, setViewMode] = useState('KANBAN'); // KANBAN | TABLE
+  const [selectedContract, setSelectedContract] = useState(null);
+
+  const themeJSON = {
+    scheme: 'monokai',
+    author: 'wimer hazenberg (http://www.monokai.nl)',
+    base00: '#0B0F19',
+    base01: '#161F33',
+    base02: '#2A3654',
+    base03: '#75715E',
+    base04: '#A59F85',
+    base05: '#F8F8F2',
+    base06: '#F8F8F2',
+    base07: '#F9F8F5',
+    base08: '#F92672',
+    base09: '#FD971F',
+    base0A: '#E6DB74',
+    base0B: '#A6E22E',
+    base0C: '#66D9EF',
+    base0D: '#AE81FF',
+    base0E: '#A6E22E',
+    base0F: '#A6E22E'
+  };
+
+  const filteredContracts = contracts.filter(c => {
+    const matchesSearch =
+      (c.adjudicante || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (c.adjudicatario || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (c.nifAdjudicatario || '').includes(searchTerm) ||
+      (c.nifAdjudicante || '').includes(searchTerm) ||
+      (c.objecto || '').toLowerCase().includes(searchTerm.toLowerCase());
+
+    if (riskFilter === 'ALL') return matchesSearch;
+    if (riskFilter === 'HIGH') return matchesSearch && c.riskLevel === 'ELEVADO';
+    if (riskFilter === 'MEDIUM') return matchesSearch && c.riskLevel === 'MÉDIO';
+    if (riskFilter === 'LOW') return matchesSearch && c.riskLevel === 'BAIXO';
+    return matchesSearch;
+  });
+
+  const highRisk = filteredContracts.filter(c => c.riskLevel === 'ELEVADO');
+  const mediumRisk = filteredContracts.filter(c => c.riskLevel === 'MÉDIO');
+  const lowRisk = filteredContracts.filter(c => c.riskLevel === 'BAIXO');
+
+  return (
+    <div class="space-y-6">
+      {/* Header & Filtros */}
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 glass-card p-4 rounded-2xl">
+        <div class="relative flex-1">
+          <Search class="w-4 h-4 absolute left-3.5 top-3.5 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Pesquisar por NIF, Autarquia, Empresa ou Objeto do Contrato..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            class="w-full bg-slate-900 border border-slate-700 text-sm text-white pl-10 pr-4 py-2.5 rounded-xl focus:outline-none focus:border-trycompai-500"
+          />
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+            <button
+              onClick={() => setViewMode('KANBAN')}
+              class={`p-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${viewMode === 'KANBAN' ? 'bg-trycompai-600 text-white' : 'text-gray-400 hover:text-white'}`}
+            >
+              <LayoutGrid class="w-4 h-4" /> Pipeline de Risco
+            </button>
+            <button
+              onClick={() => setViewMode('TABLE')}
+              class={`p-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${viewMode === 'TABLE' ? 'bg-trycompai-600 text-white' : 'text-gray-400 hover:text-white'}`}
+            >
+              <List class="w-4 h-4" /> Tabela
+            </button>
+          </div>
+
+          <select
+            value={riskFilter}
+            onChange={e => setRiskFilter(e.target.value)}
+            class="bg-slate-900 border border-slate-700 text-sm text-gray-200 px-4 py-2.5 rounded-xl focus:outline-none focus:border-trycompai-500"
+          >
+            <option value="ALL">Todos os Níveis de Risco</option>
+            <option value="HIGH">Risco Elevado (70+)</option>
+            <option value="MEDIUM">Risco Médio (40-69)</option>
+            <option value="LOW">Risco Baixo (&lt;40)</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Renderização Condicional: Pipeline Kanban de Risco vs Tabela */}
+      {viewMode === 'KANBAN' ? (
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {[
+            { title: 'Alerta Elevado (70+)', items: highRisk, color: 'text-rose-400', border: 'border-rose-500/30', bg: 'bg-rose-500/10' },
+            { title: 'Alerta Médio (40-69)', items: mediumRisk, color: 'text-amber-400', border: 'border-amber-500/30', bg: 'bg-amber-500/10' },
+            { title: 'Sem Alerta Ativo (&lt;40)', items: lowRisk, color: 'text-emerald-400', border: 'border-emerald-500/30', bg: 'bg-emerald-500/10' }
+          ].map((col, idx) => (
+            <div key={idx} class="glass-card p-4 rounded-2xl border border-slate-800 space-y-4 flex flex-col h-[600px]">
+              <div class={`p-3 rounded-xl border ${col.border} ${col.bg} flex items-center justify-between`}>
+                <h3 class={`font-bold text-xs ${col.color}`}>{col.title}</h3>
+                <span class="bg-slate-900 text-white text-xs font-bold px-2 py-0.5 rounded-full border border-slate-800">
+                  {col.items.length}
+                </span>
+              </div>
+
+              <div class="flex-1 overflow-y-auto space-y-3 pr-1">
+                {col.items.map((c, cIdx) => (
+                  <div
+                    key={cIdx}
+                    onClick={() => setSelectedContract(c)}
+                    class="glass-card glass-card-hover p-4 rounded-xl cursor-pointer border border-slate-800 hover:border-trycompai-500 space-y-2.5 transition-all"
+                  >
+                    <div class="flex justify-between items-start">
+                      <span class={`text-[10px] font-extrabold px-2 py-0.5 rounded ${
+                        c.riskLevel === 'ELEVADO' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
+                        c.riskLevel === 'MÉDIO' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
+                        'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      }`}>
+                        Risco {c.riskScore}/100
+                      </span>
+                      <span class="text-[10px] font-mono text-gray-500">{c.dataCelebracao}</span>
+                    </div>
+
+                    <h4 class="font-bold text-white text-xs leading-snug line-clamp-2">{c.objecto}</h4>
+
+                    <div class="text-[11px] text-gray-400 space-y-1 pt-1">
+                      <p><strong class="text-gray-300">Adjudicante:</strong> {c.adjudicante}</p>
+                      <p><strong class="text-indigo-300">Empresa:</strong> {c.adjudicatario} (NIF {c.nifAdjudicatario})</p>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-800/60 text-xs">
+                      <span class="font-mono font-bold text-emerald-400">€{c.valorEuro.toLocaleString('pt-PT')}</span>
+                      <span class="text-[10px] bg-slate-900 px-2 py-0.5 rounded text-gray-400">{c.tipoProcedimento}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div class="glass-card rounded-2xl overflow-hidden border border-slate-800">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-gray-300">
+              <thead class="bg-slate-900 text-xs uppercase font-bold text-gray-400 border-b border-slate-800">
+                <tr>
+                  <th class="px-6 py-4">Procedimento / Objeto</th>
+                  <th class="px-6 py-4">Adjudicante (Organismo)</th>
+                  <th class="px-6 py-4">Adjudicatário (Empresa)</th>
+                  <th class="px-6 py-4">Valor (€)</th>
+                  <th class="px-6 py-4">Pontuação de Risco</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800">
+                {filteredContracts.map((c, idx) => (
+                  <tr key={idx} onClick={() => setSelectedContract(c)} class="hover:bg-slate-800/50 cursor-pointer transition-colors">
+                    <td class="px-6 py-4">
+                      <p class="font-bold text-white text-xs">{c.objecto}</p>
+                      <p class="text-[11px] text-gray-400 font-mono">{c.tipoProcedimento} - {c.dataCelebracao}</p>
+                    </td>
+                    <td class="px-6 py-4 text-xs">{c.adjudicante} (NIF {c.nifAdjudicante})</td>
+                    <td class="px-6 py-4 text-xs font-semibold text-indigo-300">{c.adjudicatario} (NIF {c.nifAdjudicatario})</td>
+                    <td class="px-6 py-4 font-mono font-bold text-emerald-400">€{c.valorEuro.toLocaleString('pt-PT')}</td>
+                    <td class="px-6 py-4">
+                      <span class={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
+                        c.riskLevel === 'ELEVADO' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
+                        c.riskLevel === 'MÉDIO' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
+                        'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      }`}>
+                        Risco {c.riskScore}/100 ({c.riskLevel})
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Drawer Slide-Over Lateral com Inspecionador JSON Tree */}
+      {selectedContract && (
+        <div class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex justify-end animate-fade-in">
+          <div class="w-full max-w-xl glass-card border-l border-slate-700 h-full p-6 space-y-6 overflow-y-auto bg-[#161F33] text-white">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div>
+                <span class="text-xs uppercase font-bold tracking-wider text-trycompai-400">Inspeção Detalhada do Contrato</span>
+                <h3 class="text-lg font-bold text-white mt-1">{selectedContract.objecto}</h3>
+              </div>
+              <button onClick={() => setSelectedContract(null)} class="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-slate-800">
+                <X class="w-5 h-5" />
+              </button>
+            </div>
+
+            <div class="space-y-4 text-xs">
+              {/* Pontuação de Risco & Alertas */}
+              <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-white uppercase tracking-wider text-xs flex items-center gap-1.5">
+                    <ShieldAlert class="w-4 h-4 text-rose-400" /> Índice de Risco Estatístico
+                  </span>
+                  <span class="text-sm font-black text-rose-400">{selectedContract.riskScore} / 100</span>
+                </div>
+
+                {selectedContract.flags && selectedContract.flags.length > 0 ? (
+                  <div class="space-y-2 pt-2 border-t border-slate-800">
+                    {selectedContract.flags.map((flag, fIdx) => (
+                      <div key={fIdx} class="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 space-y-1">
+                        <p class="font-bold text-xs">{flag.title}</p>
+                        <p class="text-[11px] text-gray-300">{flag.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p class="text-emerald-400 text-[11px]">Nenhum alerta estatístico ativado para este contrato.</p>
+                )}
+              </div>
+
+              {/* Inspecionador Visual JSON Tree */}
+              <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <span class="font-bold text-indigo-400 font-mono text-xs flex items-center gap-1.5">
+                    <Code class="w-4 h-4" /> Inspecionador de Payload JSON (alexkuz/react-json-tree)
+                  </span>
+                </div>
+                <div class="font-mono text-xs overflow-x-auto pt-2">
+                  <JSONTree data={selectedContract} theme={themeJSON} invertTheme={false} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,138 @@
+/**
+ * Lupa Cívica - LLM AI Analysis Service
+ * Multi-Provider Architecture: API-First (Groq Free Tier / OpenAI / OpenRouter / Gemini) as standard default,
+ * with optional local Ollama support and automatic Heuristic fallback.
+ */
+
+import axios from 'axios';
+
+class LLMService {
+  constructor() {
+    // API Por Defeito (Groq Cloud Free Tier ou OpenAI Compatible API)
+    this.provider = process.env.LLM_PROVIDER || 'groq'; 
+    this.apiKey = process.env.LLM_API_KEY || '';
+    this.model = process.env.LLM_MODEL || 'llama-3.1-70b-versatile';
+    this.endpoint = process.env.LLM_ENDPOINT || 'https://api.groq.com/openai/v1/chat/completions';
+  }
+
+  // Atualizar configurações em tempo de execução via UI
+  updateConfig({ provider, apiKey, model, endpoint }) {
+    if (provider) this.provider = provider;
+    if (apiKey !== undefined) this.apiKey = apiKey;
+    if (model) this.model = model;
+    if (endpoint) this.endpoint = endpoint;
+  }
+
+  getConfig() {
+    return {
+      provider: this.provider,
+      model: this.model,
+      endpoint: this.endpoint,
+      hasApiKey: !!this.apiKey
+    };
+  }
+
+  /**
+   * Análise OSINT e Auditoria de Risco baseada no planeamento do utilizador:
+   * - Cruzamento Portal BASE / Diário da República
+   * - Deteção de ligações a cargos públicos, detentores de informação privilegiada, familiares e amigos (PEPs)
+   * - Análise de fracionamento de despesa (< €20.000), empresas recém-constituídas (<60 dias) e concentração no mesmo NIF
+   * - Formulação de 3 questões fundamentadas ao abrigo da LADA (Lei de Acesso a Documentos Administrativos)
+   */
+  async analyzeContract(contractData, customPrompt = '') {
+    const systemPrompt = `Você é um Perito Sénior em Inteligência de Fontes Abertas (OSINT), Análise de Grafos de Influência e Auditoria de Contratação Pública em Portugal (Código dos Contratos Públicos - CCP / Lei de Acesso a Documentos Administrativos - LADA).
+
+MISSÃO DA ANÁLISE:
+Avalie minuciosamente o contrato público fornecido e cruze os dados com os padrões típicos de risco de corrupção, nepotismo, informação privilegiada ou favorecimento de redes de influência (cargos públicos, familiares ou amizades com influência decisória).
+
+DADOS DO CONTRATO PROCESSADO (Portal BASE & Diário da República):
+- ID do Contrato: ${contractData.id}
+- Organismo Adjudicante: ${contractData.adjudicante} (NIF: ${contractData.nifAdjudicante})
+- Empresa Adjudicatária: ${contractData.adjudicatario} (NIF: ${contractData.nifAdjudicatario})
+- Montante Adjudicado: €${(contractData.valorEuro || contractData.valor || 0).toLocaleString('pt-PT')}
+- Tipo de Procedimento Legal: ${contractData.tipoProcedimento}
+- Objeto do Contrato: ${contractData.objectoContrato}
+- Data de Celebração: ${contractData.dataCelebracao}
+- Indicador de Risco Estatístico: ${contractData.riskScore}/100 (${contractData.riskLevel})
+- Motivos de Alerta Estatístico: ${contractData.redFlags?.join('; ') || 'Nenhum desvio crítico'}
+${customPrompt ? `\nINSTRUÇÕES ADICIONAIS DO INVESTIGADOR: ${customPrompt}` : ''}
+
+REGRAS DE RESPOSTA (Estrutura Obrigatória):
+1. **🔍 Diagnóstico OSINT & Redes de Influência**: Analise se o valor está no limiar do Ajuste Direto (€20.000), se há sinais de fracionamento ilícito de despesa (CCP Art. 19º) ou se a empresa foi criada recentemente especificamente para este procedimento.
+2. **🕸️ Hipótese de Cruzamento de Dados**: Especifique que registos de titulares de cargos públicos, declarações de interesses na Entidade da Transparência, redes de familiares/amigos ou ligações partidárias/autárquicas devem ser cruzados no Registo Central de Beneficiário Efetivo (RCBE) e Diário da República.
+3. **📜 3 Questões LADA (Pedido de Acesso a Documentos Administrativos)**: Formule 3 perguntas jurídicas concretas e fundamentadas para o jornalista ou auditor enviar ao organismo público a exigir cadernos de encargos, propostas concorrentes recusadas e atas de adjudicação.
+
+Apresente a análise em formato Markdown limpo, profissional e rigoroso.`;
+
+    try {
+      if (this.provider === 'openai' || this.provider === 'groq' || this.provider === 'openrouter') {
+        return await this.callOpenAICompatible(systemPrompt);
+      } else if (this.provider === 'ollama') {
+        return await this.callOllama(systemPrompt);
+      } else {
+        return this.generateFallbackAnalysis(contractData);
+      }
+    } catch (err) {
+      console.warn(`[LLM Service] Erro ao invocar LLM API (${this.provider}), a recorrer ao motor de resposta heurística offline:`, err.message);
+      return this.generateFallbackAnalysis(contractData, true);
+    }
+  }
+
+  async callOpenAICompatible(prompt) {
+    const url = this.endpoint || 'https://api.groq.com/openai/v1/chat/completions';
+    const res = await axios.post(url, {
+      model: this.model || 'llama-3.1-70b-versatile',
+      messages: [
+        { role: 'system', content: 'Você é um auditor sénior em contratação pública e investigação OSINT de redes de influência.' },
+        { role: 'user', content: prompt }
+      ]
+    }, {
+      headers: {
+        'Authorization': `Bearer ${this.apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      timeout: 20000
+    });
+    return res.data.choices[0].message.content;
+  }
+
+  async callOllama(prompt) {
+    const endpoint = this.endpoint || 'http://localhost:11434/api/generate';
+    const res = await axios.post(endpoint, {
+      model: this.model || 'llama3',
+      prompt: prompt,
+      stream: false
+    }, { timeout: 15000 });
+    return res.data.response;
+  }
+
+  generateFallbackAnalysis(contract, wasError = false) {
+    const isHigh = contract.riskScore >= 60;
+    const val = contract.valorEuro || contract.valor || 0;
+    return `### 🔍 Análise OSINT & Auditoria Cívica (Motor Heurístico Local)
+${wasError ? '*Nota: A API de IA remota não respondeu ou a chave de API não foi introduzida nas definições. A apresentar parecer do motor heurístico local.*' : ''}
+
+**Resumo do Indicador de Risco:**
+- **Classificação Estatística:** ${contract.riskLevel?.toUpperCase()} (${contract.riskScore}/100)
+- **Organismo Adjudicante:** ${contract.adjudicante} (NIF: ${contract.nifAdjudicante})
+- **Empresa Adjudicatária:** ${contract.adjudicatario} (NIF: ${contract.nifAdjudicatario})
+- **Montante:** €${val.toLocaleString('pt-PT')}
+
+**Alertas de Concorrência & Redes de Influência:**
+${contract.redFlags?.map(rf => `- 🚨 **${rf}**`).join('\n') || '- Nenhuns alertas graves identificados.'}
+
+**Parecer OSINT do Auditor:**
+${isHigh 
+  ? `O procedimento apresenta características atípicas que requerem verificação de rede de influências. Destaca-se o montante de **€${val.toLocaleString('pt-PT')}** adjudicado sob o regime de **${contract.tipoProcedimento}**. Recomenda-se o cruzamento do NIF **${contract.nifAdjudicatario}** no Registo Central de Beneficiário Efetivo (RCBE) para identificar eventuais titulares de cargos públicos, familiares ou detentores de informação privilegiada.`
+  : `O contrato cumpre com os parâmetros habituais para adjudicação sob o valor limiar legal de €${val.toLocaleString('pt-PT')}. Não foram detetadas sobreposições societárias diretas ou desvios estatísticos significativos.`
+}
+
+**Recomendações LADA (Lei de Acesso a Documentos):**
+1. Requerer à **${contract.adjudicante}** a cópia integral das propostas concorrentes submetidas e atas de decisão.
+2. Solicitar ao Registo Comercial a data exata de constituição e a lista de gerentes/sócios de **${contract.adjudicatario}**.
+3. Cruzar contratos com a mesma descrição celebrados nos últimos 12 meses para detetar fracionamento de despesa (CCP Art. 19º).`;
+  }
+}
+
+const llmService = new LLMService();
+export default llmService;

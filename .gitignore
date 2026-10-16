@@ -1,0 +1,29 @@
+﻿# Dependencies & environments
+node_modules/
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Build artifacts & caches
+dist/
+build/
+.dart_tool/
+.next/
+*.log
+*.tmp
+.cache/
+
+# Local configuration & secrets
+.env
+.env.local
+.env.*.local
+
+# Operating System files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Backup folders
+*_BACKUP*
