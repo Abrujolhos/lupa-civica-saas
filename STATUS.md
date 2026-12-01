@@ -17,6 +17,24 @@ Fonte de verdade do estado real. Prevalece sobre roadmaps antigos. Última atual
 
 Total: 28 testes, todos a passar.
 
+## Conformidade com a checklist de produto Hey.AI
+
+Detalhe em [docs/AUDIT-2026-12-01.md](docs/AUDIT-2026-12-01.md).
+
+| Requisito | Estado |
+| --- | --- |
+| Documentação completa | ✅ |
+| Testes, CI, branch + PR | ✅ |
+| API REST usada pela própria UI | ✅ |
+| Dashboard de KPIs | ✅ (falta KPI de uso) |
+| MCP e chaves de API por conta | ❌ fase 4 |
+| Contas, organizações, convites | ❌ fase 4 (reutilizar do HeyLead) |
+| Configuração de IA persistida + botão "Testar" | ❌ |
+| Suporte na app (reportar bug) | ❌ fase 4 |
+| Landing page | ❌ fase 6 |
+| Identidade visual Hey.AI na interface | ❌ por decidir |
+| Filas, limites por minuto, retries | ❌ fase 1–2 |
+
 ## Limitações conhecidas
 
 - **Mapeamento de colunas não validado contra o ficheiro oficial completo.** Os aliases cobrem os nomes conhecidos das fontes, mas o teste usa amostras construídas. Primeira tarefa: importar um ficheiro anual real e ajustar `COLUMN_ALIASES` se necessário.
@@ -28,6 +46,9 @@ Total: 28 testes, todos a passar.
 - **Métricas de "ROI cívico"** no dashboard são estimativas (2 h poupadas por contrato a 20 €/h), não medições.
 
 ## Pendentes do utilizador
+
+- Decidir se a interface passa a usar a identidade visual Hey.AI.
+- Aprovar o plano da fase 1 ([docs/superpowers/plans/2026-12-01-fase1-sqlite-ingestao.md](docs/superpowers/plans/2026-12-01-fase1-sqlite-ingestao.md)).
 
 - Importar um ficheiro real de dados.gov.pt e confirmar o mapeamento de colunas.
 

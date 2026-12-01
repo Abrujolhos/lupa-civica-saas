@@ -18,3 +18,5 @@ Ordem de leitura recomendada para pessoas e agentes novos no projeto:
 14. [PLANO.md](PLANO.md): visão e roadmap
 15. [TODO.md](TODO.md), [CHANGELOG.md](CHANGELOG.md), [WORKLOG.md](WORKLOG.md)
 16. [decisions/](decisions/): decisões de arquitetura (ADR)
+17. [AUDIT-2026-12-01.md](AUDIT-2026-12-01.md): última auditoria
+18. [superpowers/specs/](superpowers/specs/) e [superpowers/plans/](superpowers/plans/): designs e planos

@@ -1,4 +1,4 @@
-﻿# Lupa Cívica
+﻿# Lupa Cívica — by Hey.AI
 
 **Open-source tool for analysing Portuguese public procurement data, with a focus on direct awards (*ajustes diretos*).**
 
@@ -92,7 +92,20 @@ The full plan is in [docs/PLANO.md](docs/PLANO.md). In short:
 
 ## Documentation
 
-Start at [docs/INDEX.md](docs/INDEX.md). Key files: [INSTALL.md](INSTALL.md), [USAGE.md](USAGE.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/API.md](docs/API.md), [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
+| Document | Purpose |
+| --- | --- |
+| [STATUS.md](STATUS.md) | Real state of the project (source of truth) |
+| [INSTALL.md](INSTALL.md) · [USAGE.md](USAGE.md) | Install, import data, use the app |
+| [AGENTS.md](AGENTS.md) | Commands, code map and conventions for contributors and AI agents |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layers, data flow, normalised contract model |
+| [docs/FEATURES.md](docs/FEATURES.md) | Implemented vs planned |
+| [docs/API.md](docs/API.md) | REST API (MCP planned) |
+| [docs/SECURITY.md](docs/SECURITY.md) | Data, secrets, threats |
+| [docs/PLANO.md](docs/PLANO.md) | Vision and 6-month roadmap |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) · [docs/TODO.md](docs/TODO.md) | History and next steps |
+| [docs/AUDIT-2026-12-01.md](docs/AUDIT-2026-12-01.md) | Latest audit (docs, product checklist, code) |
+
+Full index: [docs/INDEX.md](docs/INDEX.md).
 
 ## Contributing
 

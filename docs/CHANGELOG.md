@@ -3,6 +3,7 @@
 ## [Unreleased] — 2026-12-01
 
 ### Added
+- Auditoria de conformidade (`docs/AUDIT-2026-12-01.md`), spec do MVP e plano da fase 1 em `docs/superpowers/`, tabela de conformidade no STATUS, marca "by Hey.AI" no README.
 - Botão **Analisar com IA** na ficha do contrato, com o parecer formatado (antes só existia na API).
 - Importador de dados abertos do Portal BASE / IMPIC (XLSX e CSV) pela interface (`POST /api/import`) e pela CLI (`npm run import`), com mapeamento tolerante de colunas e relatório de colunas em falta.
 - Persistência local dos contratos importados (`data/contracts.json`) e reposição da demonstração.
