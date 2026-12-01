@@ -1,61 +1,57 @@
-﻿# ðŸ“ Arquitetura do Sistema - Lupa CÃ­vica Portugal
-
-## ðŸ—ï¸ VisÃ£o Geral da Arquitetura
-
-O **Lupa CÃ­vica** foi desenhado segundo os padrÃµes de produÃ§Ã£o de aplicaÃ§Ãµes SaaS de interesse pÃºblico, com separaÃ§Ã£o clara de responsabilidades, execuÃ§Ã£o local de elevada performance e adaptabilidade internacional.
+# Arquitetura
 
 ```mermaid
 graph TD
-    A[Portal BASE / DiÃ¡rio da RepÃºblica] -->|ExtraÃ§Ã£o / IngestÃ£o| B(Adapter Modular Portugal)
-    B --> C[Motor de AnÃ¡lise de Red Flags]
-    C --> D[Motor de Grafos Network Engine]
-    D --> E[Express REST API - Server Node.js]
-    E --> F[React + Vite Trycompai UI Dashboard]
-    E --> G[LLM Service - Ollama / Groq / Fallback]
+    A[Ficheiro XLSX/CSV<br/>dados.gov.pt / base.gov.pt] -->|POST /api/import ou npm run import| B[baseOpenDataImporter]
+    D[Dados de demonstração] --> C
+    B --> C[contractStore<br/>memória + data/contracts.json]
+    C --> E[redFlagAnalyzer<br/>regras configuráveis]
+    E --> F[API Express<br/>server/app.js]
+    C --> G[graphEngine]
+    G --> F
+    F --> H[Interface React + Vite]
+    F --> I[llmService<br/>Groq / OpenAI / OpenRouter / Ollama / heurístico]
 ```
 
----
+## Camadas
 
-## ðŸ’» MÃ³dulos & Componentes
+| Camada | Ficheiro | Responsabilidade |
+| --- | --- | --- |
+| Importação | `server/adapters/baseOpenDataImporter.js` | Ler XLSX/CSV, mapear colunas por aliases, normalizar valores, datas e entidades (NIF + nome) |
+| Demonstração | `server/adapters/portalBaseAdapter.js` | Conjunto fictício para a app funcionar sem dados |
+| Armazenamento | `server/services/contractStore.js` | Contratos em memória, persistência JSON, cache da análise, modo substituir/juntar |
+| Análise | `server/services/redFlagAnalyzer.js` | Regras, pesos e níveis; função pura e testável |
+| Grafo | `server/services/graphEngine.js` | Nós (entidades, empresas) e ligações (contratos) |
+| IA | `server/services/llmService.js` | Chamada ao fornecedor com timeout; fallback heurístico local |
+| API | `server/app.js` | Rotas REST, upload (multer em memória), erros |
+| Interface | `src/` | Dashboard, grafo, contratos, dossiê, importação, configuração de IA |
 
-### 1. Ingestion Adapters (`server/adapters/portalBaseAdapter.js`)
-- EstandardizaÃ§Ã£o de esquemas de dados de contratos pÃºblicos.
-- Atualmente adaptado ao Portal BASE (Portugal), com campos universais:
-  - `id`, `adjudicante`, `nifAdjudicante`, `adjudicatario`, `nifAdjudicatario`, `valorEuro`, `tipoProcedimento`, `dataCelebracao`.
-- **Adaptabilidade Internacional**: Basta adicionar um novo adaptador (ex: `tedEUAdapter.js`, `contratarColombiaAdapter.js`) mantendo a mesma interface de contrato.
+## Modelo normalizado de contrato
 
-### 2. Statistical Red Flag Analyzer (`server/services/redFlagAnalyzer.js`)
-- Algoritmo de risco estatÃ­stico imparcial (PontuaÃ§Ã£o de 0 a 100).
-- CritÃ©rios objetivos:
-  - **Ajuste Direto de Elevado Valor**: Ajuste direto prÃ³ximo do limite legal de â‚¬20.000.
-  - **ConcentraÃ§Ã£o de AdjudicaÃ§Ãµes**: Fornecedor com mÃºltiplos contratos do mesmo organismo num curto perÃ­odo.
-  - **Empresa RecÃ©m-Criada**: AdjudicaÃ§Ãµes a empresas com menos de 60 dias de atividade.
-  - **Fracionamento de Despesa**: MÃºltiplos contratos de valor acumulado que excedem o limiar legal.
+```json
+{
+  "id": "10001",
+  "objecto": "Consultoria informática",
+  "tipoContrato": "Aquisição de serviços",
+  "tipoProcedimento": "Ajuste Direto Regime Geral",
+  "adjudicante": "Município de Lisboa",
+  "nifAdjudicante": "501306099",
+  "adjudicatario": "Empresa Exemplo Lda",
+  "nifAdjudicatario": "509111222",
+  "adjudicatarios": [{ "nif": "509111222", "name": "Empresa Exemplo Lda" }],
+  "valorEuro": 19950,
+  "dataCelebracao": "2025-02-10",
+  "dataPublicacao": "2025-02-12",
+  "cpv": "72000000-5",
+  "distrito": "Portugal, Lisboa, Lisboa",
+  "fundamentacao": "",
+  "dataConstituicaoEmpresa": null,
+  "source": "contratos2025.xlsx"
+}
+```
 
-### 3. Graph Engine (`server/services/graphEngine.js`)
-- Transforma tabelas relacionais em estrutura de **NÃ³s (Nodes)** e **ConexÃµes (Links)**.
-- Permite renderizaÃ§Ã£o visual de grafos bipartite/tripartite em redes de fornecedores e organismos pÃºblicos.
+Depois da análise, cada contrato ganha `riskScore` (0–100), `riskLevel` (`ELEVADO` / `MÉDIO` / `BAIXO`) e `flags` (`code`, `severity`, `title`, `desc`).
 
-### 4. Multi-Provider LLM AI Service (`server/services/llmService.js`)
-- Suporta mÃºltiplos motores de InteligÃªncia Artificial:
-  - **Ollama**: ExecuÃ§Ã£o local sem envio de dados para a cloud.
-  - **Groq / OpenAI / Gemini**: IntegraÃ§Ã£o com APIs externas de elevada velocidade.
-  - **Motor HeurÃ­stico Local**: Fallback instantÃ¢neo offline caso nÃ£o haja servidor LLM configurado.
+## Evolução planeada
 
-### 5. Advanced UI/UX Design System (`src/App.jsx` & Componentes)
-- PadrÃµes visuais Trycompai UI (Tailwind CSS, Glassmorphism, Dark Mode Slate/Emerald).
-- Componentes chave:
-  - `DashboardTab.jsx`: Recharts, ROI financeiro (â‚¬20/h) e mÃ©tricas de tempo poupado.
-  - `GraphViewTab.jsx`: Visualizador de grafos interativo.
-  - `ContractsTab.jsx`: Quadro Kanban, Ficha de Contrato e `react-json-tree` Inspector.
-  - `DossierTab.jsx`: Dossier de candidatura a subsÃ­dios (â‚¬75.000).
-  - `CommandMenu.jsx`: Modal de pesquisa rÃ¡pida (Ctrl+K).
-
----
-
-## ðŸ”’ SeguranÃ§a, Anti-Hacking & RGPD
-
-1. **Escudo Anti-DifamaÃ§Ã£o**: ClassificaÃ§Ã£o baseada estritamente em *Indicador de Risco EstatÃ­stico*, evitando acusaÃ§Ãµes ad hominem ou difamatÃ³rias.
-2. **Tratamento de Dados CÃ­vicos**: Em conformidade com o Artigo 6.Âº, n.Âº 1, alÃ­nea f) do RGPD (Interesse LegÃ­timo na TransparÃªncia CÃ­vica).
-3. **Isolamento Local**: Sem armazenamento externo de credenciais nem envio de telemetria nÃ£o autorizada.
-
+SQLite como fonte de verdade, ingestão agendada localmente, resolução de entidades por NIF, servidor MCP e contas. Ver [PLANO.md](PLANO.md).

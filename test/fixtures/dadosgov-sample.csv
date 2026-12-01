@@ -1,0 +1,5 @@
+idcontrato;nAnuncio;tipoContrato;tipoprocedimento;objectoContrato;adjudicante;adjudicatarios;dataPublicacao;dataCelebracaoContrato;precoContratual;cpv;localExecucao
+10001;;Aquisição de serviços;Ajuste Direto Regime Geral;Consultoria informática;501306099 - Município de Lisboa;509111222 - Empresa Exemplo Lda;12-02-2025;10-02-2025;19950,00;72000000-5;Portugal, Lisboa, Lisboa
+10002;;Aquisição de serviços;Ajuste Direto Regime Geral;Manutenção de software;501306099 - Município de Lisboa;509111222 - Empresa Exemplo Lda;02-04-2025;01-04-2025;8500,00;72000000-5;Portugal, Lisboa, Lisboa
+10003;123/2025;Empreitadas de obras públicas;Concurso público;"Requalificação da escola; fase 2";506000000 - Município do Porto;"508000001 - Construtora A | 508000002 - Construtora B";20-05-2025;15-05-2025;1.250.000,00;45000000-7;Portugal, Porto, Porto
+10004;;Aquisição de bens móveis;Ajuste Direto Regime Geral;Linha sem data;506000000 - Município do Porto;508000003 - Fornecedor C;;;500,00;30000000-9;Portugal

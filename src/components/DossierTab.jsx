@@ -10,7 +10,7 @@ export default function DossierTab() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    fetch('http://localhost:3001/api/dossier')
+    fetch('/api/dossier')
       .then(res => res.json())
       .then(data => {
         setDossier(data);

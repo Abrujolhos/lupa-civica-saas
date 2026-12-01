@@ -1,35 +1,37 @@
-﻿# Guia de Utilização — lupa-civica-saas
+﻿# Utilização
 
-Guia completo de utilização com fluxos e exemplos.
+## 1. Carregar dados
 
-## Fluxo Principal
-1. Iniciar o serviço.
-2. Aceder à interface ou CLI.
+Ao abrir a app pela primeira vez vê **dados de demonstração** (entidades fictícias), assinalados por uma faixa amarela no topo.
 
-## Diagrama de Fluxo (ASCII)
-`	ext
-[Utilizador] ---> [Frontend / UI] ---> [Backend / API] ---> [Base de Dados / Storage]
-`
-"@
-        }
-        "docs/INDEX.md" {
-            return @"
-# Índice de Documentação — lupa-civica-saas
+Para analisar contratos reais, clique em **Importar dados** e escolha o ficheiro de contratos descarregado de dados.gov.pt ou exportado de base.gov.pt. A faixa passa a verde e mostra quantos contratos foram importados. **Repor demonstração** volta aos dados fictícios e apaga a importação.
 
-Ordem recomendada de leitura para novos programadores e modelos de IA:
+## 2. Dashboard
 
-1. [README.md](../README.md) — Visão geral e início rápido
-2. [INSTALL.md](../INSTALL.md) — Instalação passo a passo
-3. [USAGE.md](../USAGE.md) — Manual de utilização e fluxos
-4. [docs/ARCHITECTURE.md](ARCHITECTURE.md) — Arquitetura de alto nível e esquemas de dados
-5. [docs/FEATURES.md](FEATURES.md) — Matriz de capacidades e roadmap
-6. [docs/STACK.md](STACK.md) — Stack técnica atual e propostas futuras
-7. [docs/API.md](API.md) — Referência da API e funções públicas
-8. [docs/CONTRIBUTING.md](CONTRIBUTING.md) — Guia de contribuição e normas de código
-9. [docs/SECURITY.md](SECURITY.md) — Modelo de segurança, credenciais e ameaças
-10. [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md) — Problemas comuns e soluções
-11. [docs/DEPLOYMENT.md](DEPLOYMENT.md) — Packaging, build e distribuição
-12. [docs/CHANGELOG.md](CHANGELOG.md) — Histórico de versões
-13. [docs/TODO.md](TODO.md) — Lista de tarefas prioritárias
-14. [docs/PLANO.md](PLANO.md) — Visão estratégica e decisões de plataforma
-15. [LICENSE](../LICENSE) — Termos de licenciamento
+- Volume total, volume em alerta e percentagem de contratos com risco elevado.
+- Distribuição por nível de risco (elevado ≥ 70, médio 40–69, baixo < 40).
+- Distribuição por tipo de procedimento.
+- Estimativa de horas de análise poupadas (valor indicativo).
+
+## 3. Contratos
+
+- Vista em colunas por nível de risco ou em tabela, ordenada do maior para o menor risco.
+- Pesquisa por entidade, empresa, NIF ou objeto; filtro por nível.
+- Ao abrir um contrato, vê cada alerta com o critério, o valor observado e o limiar.
+- **Análise com IA**: gera um parecer com hipóteses de verificação e perguntas para um pedido de acesso a documentos administrativos. Sem chave configurada, usa o motor heurístico local.
+
+## 4. Grafo de redes
+
+Liga cada entidade adjudicante às empresas a quem adjudicou. Com muitos dados, mostra os 300 contratos de maior risco.
+
+## 5. Configurar a IA
+
+Clique no botão **API** no topo e escolha o fornecedor (Groq, OpenAI, OpenRouter ou Ollama local), o modelo e a chave.
+
+## 6. Atalhos
+
+- `Ctrl + K`: pesquisa rápida e navegação.
+
+## Como ler um alerta
+
+Um alerta indica que o contrato corresponde a um padrão objetivo. Não indica ilegalidade. Antes de tirar conclusões, consulte o registo original em base.gov.pt, o caderno de encargos e a fundamentação do procedimento.
