@@ -11,9 +11,11 @@
     "preview": "vite preview",
     "start": "node server/index.js",
     "test": "node --test",
-    "import": "node scripts/import.js"
+    "import": "node scripts/import.js",
+    "mcp": "node server/mcp/stdio.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "exceljs": "^4.4.0",
@@ -23,7 +25,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-json-tree": "^0.18.0",
-    "recharts": "^2.12.7"
+    "recharts": "^2.12.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",

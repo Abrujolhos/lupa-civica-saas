@@ -144,6 +144,23 @@ export default function DashboardTab({ analytics = {}, contractsCount = 0 }) {
           </div>
         </div>
       </div>
+          {/* KPIs de utilização da app */}
+      <div class="glass-card rounded-2xl p-5">
+        <h3 class="text-sm font-bold text-white mb-3">Utilização da Lupa Cívica</h3>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          {[
+            ['Importações feitas', analytics.usage?.imports ?? 0],
+            ['Contratos importados', (analytics.usage?.contractsImported ?? 0).toLocaleString('pt-PT')],
+            ['Análises com IA', analytics.usage?.aiAnalyses ?? 0],
+            ['Contratos com alertas', (analytics.highRiskCount || 0) + (analytics.mediumRiskCount || 0)]
+          ].map(([label, value]) => (
+            <div key={label} class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <p class="text-gray-400">{label}</p>
+              <p class="text-xl font-black text-white mt-1">{value}</p>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

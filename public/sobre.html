@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lupa Cívica — contratação pública em Portugal, explicada</title>
+  <meta name="description" content="Ferramenta open-source que importa os dados abertos da contratação pública portuguesa e assinala ajustes diretos que merecem verificação." />
+  <style>
+    :root { --bg: #0b0f19; --card: #111827; --line: #1f2937; --text: #e5e7eb; --muted: #9ca3af; --accent: #10b981; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    main { max-width: 880px; margin: 0 auto; padding: 56px 24px 72px; }
+    .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent); border: 1px solid #065f46; background: #022c22; padding: 4px 10px; border-radius: 999px; }
+    h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.15; margin: 18px 0 14px; letter-spacing: -0.02em; }
+    .lead { font-size: 18px; color: var(--muted); max-width: 680px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 48px; }
+    .btn { text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 18px; border-radius: 10px; border: 1px solid var(--line); color: var(--text); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #022c22; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .grid.two { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+    .card h3 { margin: 0 0 6px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    h2 { margin-top: 56px; font-size: 22px; }
+    code { background: var(--card); border: 1px solid var(--line); padding: 14px 16px; border-radius: 10px; display: block; white-space: pre; overflow-x: auto; font-size: 13px; }
+    .note { border-left: 3px solid var(--accent); padding: 10px 16px; background: var(--card); border-radius: 0 10px 10px 0; color: var(--muted); font-size: 14px; }
+    footer { margin-top: 64px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 20px; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="tag">Open-source · MIT · by Hey.AI</span>
+    <h1>Lupa Cívica</h1>
+    <p class="lead">Importa os dados abertos oficiais da contratação pública portuguesa (Portal BASE / IMPIC), liga entidades e empresas e assinala os ajustes diretos que seguem padrões objetivos e merecem verificação.</p>
+
+    <div class="actions">
+      <a class="btn primary" href="/">Experimentar a demonstração</a>
+      <a class="btn" href="https://github.com/Abrujolhos/lupa-civica-saas">Código no GitHub</a>
+      <a class="btn" href="https://github.com/Abrujolhos/lupa-civica-saas/archive/refs/heads/main.zip">Descarregar (.zip)</a>
+    </div>
+
+    <div class="grid two">
+      <div class="card"><h3>Dados reais</h3><p>Importa os ficheiros de contratos de dados.gov.pt e as exportações de base.gov.pt (XLSX ou CSV).</p></div>
+      <div class="card"><h3>Alertas explicáveis</h3><p>Cada alerta mostra o critério, o valor encontrado e o limiar. Limiares configuráveis.</p></div>
+      <div class="card"><h3>Grafo de relações</h3><p>Quem contrata com quem, quantas vezes e por que procedimento.</p></div>
+      <div class="card"><h3>API e MCP</h3><p>Tudo o que a interface faz está disponível por API REST e por MCP, para usar em assistentes de IA.</p></div>
+    </div>
+
+    <h2>Alertas, não acusações</h2>
+    <p class="note">Um alerta indica que um contrato corresponde a um padrão objetivo (por exemplo, um ajuste direto logo abaixo do limite legal). É um ponto de partida para verificar os documentos originais, nunca uma conclusão.</p>
+
+    <h2>Instalar no seu computador</h2>
+    <code>git clone https://github.com/Abrujolhos/lupa-civica-saas.git
+cd lupa-civica-saas
+npm install
+npm run dev</code>
+    <p>Abra <strong>http://localhost:3000</strong> e use <strong>Importar dados</strong> com o ficheiro de contratos de dados.gov.pt. Os dados ficam só no seu computador.</p>
+
+    <h2>Para quem</h2>
+    <div class="grid">
+      <div class="card"><h3>Cidadãos e jornalistas</h3><p>Ver padrões na despesa pública sem precisar de folhas de cálculo gigantes.</p></div>
+      <div class="card"><h3>Investigadores</h3><p>Dados normalizados, regras documentadas e API para análise reprodutível.</p></div>
+      <div class="card"><h3>Pequenas empresas</h3><p>No roadmap: oportunidades de contratação e fundos europeus e nacionais.</p></div>
+    </div>
+
+    <footer>
+      Lupa Cívica — by Hey.AI · Licença MIT · Projeto em fase inicial: veja o <a href="https://github.com/Abrujolhos/lupa-civica-saas/blob/main/STATUS.md">estado atual</a> e o <a href="https://github.com/Abrujolhos/lupa-civica-saas/blob/main/docs/PLANO.md">roadmap</a>.
+    </footer>
+  </main>
+</body>
+</html>

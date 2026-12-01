@@ -8,6 +8,8 @@ import { buildGraphFromContracts } from './services/graphEngine.js';
 import { importContractsFile } from './adapters/baseOpenDataImporter.js';
 import llmService from './services/llmService.js';
 import { dossier } from './content/dossier.js';
+import { createSettingsStore } from './services/settingsStore.js';
+import { rateLimit } from './middleware/rateLimit.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -17,7 +19,7 @@ export const ROI_CONFIG = {
   minutesSavedPerAudit: 120
 };
 
-const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 200);
+const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || (process.env.VERCEL ? 4 : 200));
 const DEFAULT_LIST_LIMIT = 500;
 const DEFAULT_GRAPH_LIMIT = 300;
 
@@ -25,15 +27,24 @@ function byRiskDesc(a, b) {
   return b.riskScore - a.riskScore || (b.valorEuro || 0) - (a.valorEuro || 0);
 }
 
-export function createApp({ store, serveFrontend = true }) {
+export function createApp({
+  store,
+  settings = createSettingsStore(),
+  serveFrontend = true,
+  demoMode = process.env.DEMO_MODE === '1',
+  limits = { general: Number(process.env.RATE_LIMIT_PER_MIN || 300), heavy: Number(process.env.RATE_LIMIT_HEAVY_PER_MIN || 20) }
+}) {
   const app = express();
+  app.set('trust proxy', 1);
+  const heavyLimit = rateLimit({ max: limits.heavy, name: 'pedidos de importação/IA' });
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024 } });
 
   app.use(cors());
   app.use(express.json({ limit: '1mb' }));
+  app.use('/api', rateLimit({ max: limits.general }));
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, data: store.getMeta() });
+    res.json({ ok: true, demoMode, data: store.getMeta() });
   });
 
   // Lista de contratos analisados, ordenados por risco. ?limit=&risk=ELEVADO|MÉDIO|BAIXO&q=
@@ -88,12 +99,13 @@ export function createApp({ store, serveFrontend = true }) {
       hourlyRateEuro: ROI_CONFIG.hourlyRateEuro,
       totalTimeSavedHours,
       totalMoneySavedEuro: Number((totalTimeSavedHours * ROI_CONFIG.hourlyRateEuro).toFixed(2)),
+      usage: settings.getUsage(),
       data: store.getMeta()
     });
   });
 
   // Importar ficheiro de dados abertos (XLSX/CSV). Campo "file"; ?mode=replace|append
-  app.post('/api/import', upload.single('file'), async (req, res) => {
+  app.post('/api/import', heavyLimit, upload.single('file'), async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'Envie um ficheiro no campo "file" (XLSX ou CSV).' });
     try {
       const { contracts, skipped, columns } = await importContractsFile(req.file.buffer, req.file.originalname);
@@ -106,6 +118,7 @@ export function createApp({ store, serveFrontend = true }) {
       }
       if (contracts.length === 0) return res.status(422).json({ error: 'Nenhum contrato válido encontrado no ficheiro.', skipped });
       const meta = store.importContracts(contracts, { mode: req.query.mode === 'append' ? 'append' : 'replace' });
+      settings.recordImport(contracts.length);
       res.json({ imported: contracts.length, skipped, recognized: Object.keys(columns.map), data: meta });
     } catch (err) {
       console.error('[import] Falha:', err);
@@ -113,7 +126,7 @@ export function createApp({ store, serveFrontend = true }) {
     }
   });
 
-  app.post('/api/data/reset', (req, res) => {
+  app.post('/api/data/reset', heavyLimit, (req, res) => {
     res.json({ data: store.resetToDemo() });
   });
 
@@ -122,16 +135,26 @@ export function createApp({ store, serveFrontend = true }) {
   });
 
   app.post('/api/ai/config', (req, res) => {
+    if (demoMode) return res.status(403).json({ error: 'Na demonstração pública a configuração de IA está desativada. Instale a app localmente para usar a sua chave.' });
     const { provider, apiKey, model, endpoint } = req.body || {};
-    llmService.updateConfig({ provider, apiKey, model, endpoint });
+    const update = { provider, model, endpoint };
+    if (apiKey) update.apiKey = apiKey;
+    llmService.updateConfig(update);
+    settings.setAi(Object.fromEntries(Object.entries(update).filter(([, v]) => v !== undefined)));
     res.json({ success: true, config: llmService.getConfig() });
   });
 
-  app.post('/api/ai/analyze-contract', async (req, res) => {
+  app.post('/api/ai/test', heavyLimit, async (req, res) => {
+    if (demoMode) return res.status(403).json({ ok: false, reason: 'Desativado na demonstração pública.' });
+    res.json(await llmService.testConnection());
+  });
+
+  app.post('/api/ai/analyze-contract', heavyLimit, async (req, res) => {
     try {
       const { contract, customPrompt } = req.body || {};
       if (!contract) return res.status(400).json({ error: 'Dados do contrato em falta.' });
       const analysis = await llmService.analyzeContract(contract, customPrompt);
+      settings.recordAnalysis();
       res.json({ analysis });
     } catch (err) {
       console.error('Erro no endpoint de análise AI:', err);

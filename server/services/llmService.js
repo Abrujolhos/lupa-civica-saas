@@ -33,8 +33,40 @@ class LLMService {
     this.endpoint = process.env.LLM_ENDPOINT || 'https://api.groq.com/openai/v1/chat/completions';
   }
 
+  // Valores gravados na UI (settingsStore) prevalecem sobre o .env.
+  loadSaved(saved = {}) {
+    this.updateConfig(saved);
+  }
+
+  /**
+   * Testa a ligação ao fornecedor configurado com um pedido mínimo.
+   * Devolve { ok, provider, model, reason } com o motivo real da falha.
+   */
+  async testConnection() {
+    const base = { provider: this.provider, model: this.model };
+    try {
+      if (this.provider === 'heuristic') return { ...base, ok: true, reason: 'Motor heurístico local: não precisa de ligação.' };
+      if (this.provider === 'ollama') {
+        const data = await postJson(this.endpoint || 'http://localhost:11434/api/generate',
+          { model: this.model || 'llama3', prompt: 'Responda apenas: ok', stream: false }, { timeoutMs: 30000 });
+        return { ...base, ok: Boolean(data.response), reason: data.response ? 'Ligação ao Ollama bem-sucedida.' : 'O Ollama respondeu sem texto.' };
+      }
+      if (!this.apiKey) return { ...base, ok: false, reason: 'Falta a chave de API.' };
+      const data = await postJson(this.endpoint, {
+        model: this.model,
+        max_tokens: 5,
+        messages: [{ role: 'user', content: 'Responda apenas: ok' }]
+      }, { headers: { Authorization: `Bearer ${this.apiKey}` }, timeoutMs: 15000 });
+      const ok = Boolean(data?.choices?.[0]?.message);
+      return { ...base, ok, reason: ok ? 'Ligação bem-sucedida.' : 'O fornecedor respondeu num formato inesperado.' };
+    } catch (err) {
+      const reason = err.name === 'TimeoutError' ? 'Sem resposta dentro do tempo limite.' : err.message;
+      return { ...base, ok: false, reason };
+    }
+  }
+
   // Atualizar configurações em tempo de execução via UI
-  updateConfig({ provider, apiKey, model, endpoint }) {
+  updateConfig({ provider, apiKey, model, endpoint } = {}) {
     if (provider) this.provider = provider;
     if (apiKey !== undefined) this.apiKey = apiKey;
     if (model) this.model = model;

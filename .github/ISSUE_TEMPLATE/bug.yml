@@ -1,0 +1,25 @@
+name: Reportar problema
+description: Algo não funciona como esperado
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o problema e o que esperava que acontecesse. Pode colar imagens diretamente aqui.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      placeholder: "1. Importar o ficheiro ...\n2. Abrir o contrato ...\n3. ..."
+  - type: input
+    id: version
+    attributes:
+      label: Versão / commit e sistema operativo
+  - type: textarea
+    id: logs
+    attributes:
+      label: Mensagens de erro (servidor ou browser)
+      render: text
