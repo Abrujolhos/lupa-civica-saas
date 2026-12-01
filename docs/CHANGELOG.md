@@ -3,6 +3,7 @@
 ## [Unreleased] — 2026-12-01
 
 ### Added
+- Demonstração pública em https://lupa-civica-saas.vercel.app.
 - Servidor MCP (stdio): `search_contracts`, `get_entity_profile`, `get_kpis`, `list_rules`.
 - Configuração de IA gravada em `data/settings.json` e botão "Testar ligação" com o motivo real da falha.
 - Limite de pedidos por IP e por minuto.

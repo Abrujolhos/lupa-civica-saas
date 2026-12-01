@@ -17,6 +17,8 @@ O servidor serve a API e a interface compilada (`dist/`) na mesma porta.
 
 ## Demonstração pública na Vercel
 
+Online em https://lupa-civica-saas.vercel.app (projeto `lupa-civica-saas`, equipa nunosoaresfs-5168s-projects). Cada push para `main` publica automaticamente.
+
 O repositório já tem tudo o que é preciso: `vercel.json` (build Vite para `dist/`, reescrita de `/api/*`) e `api/index.js` (a API como função serverless em **modo demonstração**).
 
 Passos (uma vez):

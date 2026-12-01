@@ -6,6 +6,8 @@ Lupa Cívica loads the official open data published by IMPIC (the agency that ru
 
 > **Risk indicators are not accusations.** A flag means a contract matches an objective, documented pattern (for example, a direct award just below the legal limit). It is a starting point for verification with the original documents, never a conclusion. See [ADR-0001](docs/decisions/ADR-0001-indicadores-nao-acusacoes.md).
 
+**Live demo:** https://lupa-civica-saas.vercel.app (fictitious demo data, AI in offline mode) · [About page](https://lupa-civica-saas.vercel.app/sobre.html)
+
 *Versão em português: ver [Resumo em português](#resumo-em-português) no fim.*
 
 ---
