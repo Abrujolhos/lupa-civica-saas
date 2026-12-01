@@ -27,3 +27,6 @@ desktop.ini
 
 # Backup folders
 *_BACKUP*
+
+# Dados importados localmente
+data/

@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   BarChart3, Share2, FileSpreadsheet, Award, Command, ShieldCheck, 
-  Bot, Settings, Search, RefreshCw, Cpu, Check, X, AlertTriangle
+  Bot, Settings, Search, RefreshCw, Cpu, Check, X, AlertTriangle, Upload, Database
 } from 'lucide-react';
 
 import DashboardTab from './components/DashboardTab';
@@ -26,9 +26,65 @@ export default function App() {
   });
   const [saveStatus, setSaveStatus] = useState('');
 
+  // Dados analisados (contratos, métricas, grafo)
+  const [contracts, setContracts] = useState([]);
+  const [analytics, setAnalytics] = useState({});
+  const [graphData, setGraphData] = useState({ nodes: [], links: [] });
+  const [dataMeta, setDataMeta] = useState({ source: 'demo', count: 0 });
+  const [loadError, setLoadError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [importStatus, setImportStatus] = useState('');
+  const fileInputRef = useRef(null);
+
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [c, a, g] = await Promise.all([
+        fetch('/api/contracts').then(r => r.json()),
+        fetch('/api/analytics').then(r => r.json()),
+        fetch('/api/graph').then(r => r.json())
+      ]);
+      setContracts(c.contracts || []);
+      setAnalytics(a || {});
+      setGraphData(g || { nodes: [], links: [] });
+      setDataMeta(a.data || { source: 'demo', count: 0 });
+      setLoadError('');
+    } catch (err) {
+      setLoadError('Não foi possível ligar ao servidor (npm run dev:server).');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  const handleImportFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportStatus(`A importar ${file.name}...`);
+    const form = new FormData();
+    form.append('file', file);
+    try {
+      const res = await fetch('/api/import', { method: 'POST', body: form });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      setImportStatus(`${body.imported} contratos importados${body.skipped ? ` (${body.skipped} linhas ignoradas)` : ''}.`);
+      await loadData();
+    } catch (err) {
+      setImportStatus(`Erro na importação: ${err.message}`);
+    }
+  };
+
+  const handleResetDemo = async () => {
+    await fetch('/api/data/reset', { method: 'POST' });
+    setImportStatus('Dados de demonstração repostos.');
+    await loadData();
+  };
+
   // Carregar Configuração do LLM
   useEffect(() => {
-    fetch('http://localhost:3001/api/ai/config')
+    fetch('/api/ai/config')
       .then(res => res.json())
       .then(data => setAiConfig(data))
       .catch(err => console.warn('Servidor local backend indisponível ou a iniciar...'));
@@ -48,7 +104,7 @@ export default function App() {
 
   const handleSaveAiConfig = (e) => {
     e.preventDefault();
-    fetch('http://localhost:3001/api/ai/config', {
+    fetch('/api/ai/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(aiConfig)
@@ -139,6 +195,16 @@ export default function App() {
 
         {/* Right Action Menu */}
         <div className="flex items-center space-x-3">
+          <input ref={fileInputRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={handleImportFile} />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center space-x-2 bg-emerald-600/90 hover:bg-emerald-500 text-slate-950 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+            title="Importar ficheiro de contratos do Portal BASE / dados.gov.pt (XLSX ou CSV)"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Importar dados</span>
+          </button>
+
           {/* Quick AI Provider Status */}
           <button
             onClick={() => setIsAiSettingsOpen(true)}
@@ -163,10 +229,39 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 p-6 max-w-7xl w-full mx-auto">
-        {activeTab === 'dashboard' && <DashboardTab />}
-        {activeTab === 'graph' && <GraphViewTab />}
-        {activeTab === 'contracts' && <ContractsTab searchQuery={searchQuery} setSearchQuery={setSearchQuery} />}
-        {activeTab === 'dossier' && <DossierTab />}
+        <div className="mb-4 flex flex-wrap items-center gap-3 text-xs">
+          <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border ${dataMeta.source === 'demo' ? 'border-amber-500/40 text-amber-300 bg-amber-500/10' : 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'}`}>
+            <Database className="w-3.5 h-3.5" />
+            {dataMeta.source === 'demo'
+              ? 'Dados de demonstração (fictícios). Importe um ficheiro do Portal BASE para analisar contratos reais.'
+              : `${dataMeta.count.toLocaleString('pt-PT')} contratos importados${dataMeta.importedAt ? ` em ${new Date(dataMeta.importedAt).toLocaleString('pt-PT')}` : ''}`}
+          </span>
+          {dataMeta.source !== 'demo' && (
+            <button onClick={handleResetDemo} className="text-slate-400 hover:text-slate-200 underline">Repor demonstração</button>
+          )}
+          {importStatus && <span className="text-slate-300">{importStatus}</span>}
+        </div>
+
+        {loadError && (
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+            <AlertTriangle className="w-4 h-4" />
+            <span>{loadError}</span>
+            <button onClick={loadData} className="ml-auto flex items-center gap-1 underline"><RefreshCw className="w-3.5 h-3.5" />Tentar novamente</button>
+          </div>
+        )}
+
+        {isLoading && !loadError ? (
+          <div className="flex items-center justify-center py-24 text-slate-400 text-sm gap-2">
+            <RefreshCw className="w-4 h-4 animate-spin" /> A carregar dados...
+          </div>
+        ) : (
+          <>
+            {activeTab === 'dashboard' && <DashboardTab analytics={analytics} contractsCount={contracts.length} />}
+            {activeTab === 'graph' && <GraphViewTab graphData={graphData} />}
+            {activeTab === 'contracts' && <ContractsTab contracts={contracts} />}
+            {activeTab === 'dossier' && <DossierTab />}
+          </>
+        )}
       </main>
 
       {/* Footer Status Bar */}
@@ -174,14 +269,14 @@ export default function App() {
         <div className="flex items-center space-x-4">
           <span className="flex items-center space-x-1.5 text-emerald-400 font-mono">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block"></span>
-            <span>Servidor Local Ativo (Porta 3001)</span>
+            <span>{loadError ? 'Servidor indisponível' : 'Servidor local ativo'}</span>
           </span>
           <span className="text-slate-600">|</span>
           <span>Fonte: Portal BASE & Diário da República</span>
         </div>
         <div className="flex items-center space-x-4 text-slate-500">
           <span>Taxa Padrão Auditoria: <strong>€20/hora</strong></span>
-          <span>100% Execução Local / Zero Leakage</span>
+          <span>Execução local · código aberto (MIT)</span>
         </div>
       </footer>
 
@@ -190,7 +285,8 @@ export default function App() {
         <CommandMenu
           isOpen={isCommandMenuOpen}
           onClose={() => setIsCommandMenuOpen(false)}
-          onNavigate={(tab) => {
+          contracts={contracts}
+          onSelectTab={(tab) => {
             setActiveTab(tab);
             setIsCommandMenuOpen(false);
           }}

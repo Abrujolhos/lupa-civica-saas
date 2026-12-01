@@ -98,7 +98,7 @@ export default function ContractsTab({ contracts = [] }) {
           {[
             { title: 'Alerta Elevado (70+)', items: highRisk, color: 'text-rose-400', border: 'border-rose-500/30', bg: 'bg-rose-500/10' },
             { title: 'Alerta Médio (40-69)', items: mediumRisk, color: 'text-amber-400', border: 'border-amber-500/30', bg: 'bg-amber-500/10' },
-            { title: 'Sem Alerta Ativo (&lt;40)', items: lowRisk, color: 'text-emerald-400', border: 'border-emerald-500/30', bg: 'bg-emerald-500/10' }
+            { title: 'Sem Alerta Ativo (<40)', items: lowRisk, color: 'text-emerald-400', border: 'border-emerald-500/30', bg: 'bg-emerald-500/10' }
           ].map((col, idx) => (
             <div key={idx} class="glass-card p-4 rounded-2xl border border-slate-800 space-y-4 flex flex-col h-[600px]">
               <div class={`p-3 rounded-xl border ${col.border} ${col.bg} flex items-center justify-between`}>

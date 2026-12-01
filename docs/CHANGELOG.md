@@ -1,6 +1,26 @@
-﻿# Changelog — lupa-civica-saas
+# Changelog
 
-Todas as alterações notáveis neste projeto serão documentadas neste ficheiro.
+## [Unreleased] — 2026-12-01
 
-## [Unreleased]
-- Inicialização da documentação e repositório.
+### Added
+- Importador de dados abertos do Portal BASE / IMPIC (XLSX e CSV) pela interface (`POST /api/import`) e pela CLI (`npm run import`), com mapeamento tolerante de colunas e relatório de colunas em falta.
+- Persistência local dos contratos importados (`data/contracts.json`) e reposição da demonstração.
+- Regra `ACUMULADO_ACIMA_LIMITE` (acumulado de ajustes diretos do mesmo par em 3 anos económicos).
+- Limiares e pesos configuráveis (`DEFAULT_RULES_CONFIG`); limite de 30.000 € para empreitadas.
+- Filtros, ordenação por risco e limite em `/api/contracts`; `procedureBreakdown` e `flagBreakdown` em `/api/analytics`; `/api/health`.
+- 28 testes automáticos e CI no GitHub Actions.
+- Documentação completa: README, STATUS, INSTALL, USAGE, AGENTS, docs/*, ADR-0001, roadmap.
+
+### Fixed
+- O servidor não arrancava num clone limpo (`axios` não estava nas dependências); substituído por `fetch` nativo com timeout.
+- A interface não passava dados aos separadores e o dashboard falhava ao abrir.
+- O menu Ctrl+K não navegava (prop com nome errado) e não recebia contratos.
+- URLs da API fixos em `localhost:3001`; agora relativos (funcionam em dev e produção).
+- A análise de IA lia campos inexistentes (`objectoContrato`, `redFlags`).
+- A regra de recorrência contava contratos que não eram ajustes diretos.
+- `start_app.bat` arrancava o servidor duas vezes.
+- Documentos com codificação corrompida ou só com texto de template.
+
+### Changed
+- Dados de demonstração passam a usar apenas entidades fictícias.
+- Gráfico de procedimentos calculado a partir dos dados reais.

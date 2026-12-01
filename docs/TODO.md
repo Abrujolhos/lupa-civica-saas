@@ -1,10 +1,21 @@
-﻿# Lista de Tarefas (TODO) — lupa-civica-saas
+# Tarefas
 
-### Alta Prioridade
-- [ ] Rever documentação detalhada com LLM (Claude)
+## Alta prioridade
+- [ ] Importar um ficheiro anual real do IMPIC e validar `COLUMN_ALIASES` (adicionar fixture anonimizado)
+- [ ] Esquema SQLite e migração do `contractStore`
+- [ ] Ingestão agendada dos ficheiros IMPIC e avisos do Diário da República
+- [ ] Integrar o pipeline Python existente na camada de ingestão
+- [ ] Ligação de cada contrato ao registo original em base.gov.pt
 
-### Média Prioridade
-- [ ] Cobertura de testes unitários
+## Média prioridade
+- [ ] Regras: modificações contratuais, concentração por entidade, fracionamento a 12 meses, atraso de publicação, concorrente único
+- [ ] Persistir a configuração de IA (sem expor a chave) e botão "Testar ligação"
+- [ ] Paginação na tabela de contratos e no grafo
+- [ ] Separar o bundle (aviso de chunk > 500 kB)
+- [ ] Página de metodologia
 
-### Baixa Prioridade
-- [ ] Otimizações secundárias
+## Bons primeiros issues
+- [ ] Traduzir a interface para inglês
+- [ ] Converter `class=` para `className=` nos componentes
+- [ ] Estados vazios no grafo e na tabela
+- [ ] Exportar contratos filtrados para CSV

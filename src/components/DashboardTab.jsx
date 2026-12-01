@@ -2,17 +2,17 @@ import React from 'react';
 import { ShieldAlert, Euro, Clock, TrendingUp, AlertTriangle, CheckCircle2, Search, FileSpreadsheet, Eye, Award } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
 
-export default function DashboardTab({ analytics, contractsCount }) {
+export default function DashboardTab({ analytics = {}, contractsCount = 0 }) {
   const chartData = [
     { name: 'Risco Elevado (70+)', value: analytics.highRiskCount || 0, color: '#ef4444' },
     { name: 'Risco Médio (40-69)', value: analytics.mediumRiskCount || 0, color: '#f59e0b' },
     { name: 'Risco Baixo (<40)', value: analytics.lowRiskCount || 0, color: '#10b981' }
   ];
 
-  const pieData = [
-    { name: 'Ajuste Direto', value: 5, color: '#f59e0b' },
-    { name: 'Concurso Público', value: 2, color: '#3b82f6' }
-  ];
+  const pieColors = ['#f59e0b', '#3b82f6', '#10b981', '#a855f7', '#ef4444', '#64748b'];
+  const pieData = Object.entries(analytics.procedureBreakdown || {})
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, value], i) => ({ name, value, color: pieColors[i % pieColors.length] }));
 
   return (
     <div class="space-y-6">

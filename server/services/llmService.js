@@ -4,7 +4,25 @@
  * with optional local Ollama support and automatic Heuristic fallback.
  */
 
-import axios from 'axios';
+const DEFAULT_TIMEOUT_MS = 20000;
+
+async function postJson(url, body, { headers = {}, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 300);
+    throw new Error(`HTTP ${res.status} ${res.statusText}${detail ? `: ${detail}` : ''}`);
+  }
+  return res.json();
+}
+
+function flagTitles(contract) {
+  return (contract.flags || []).map(f => f.title || f.code);
+}
 
 class LLMService {
   constructor() {
@@ -51,14 +69,14 @@ DADOS DO CONTRATO PROCESSADO (Portal BASE & Diário da República):
 - Empresa Adjudicatária: ${contractData.adjudicatario} (NIF: ${contractData.nifAdjudicatario})
 - Montante Adjudicado: €${(contractData.valorEuro || contractData.valor || 0).toLocaleString('pt-PT')}
 - Tipo de Procedimento Legal: ${contractData.tipoProcedimento}
-- Objeto do Contrato: ${contractData.objectoContrato}
+- Objeto do Contrato: ${contractData.objecto || contractData.objectoContrato || ''}
 - Data de Celebração: ${contractData.dataCelebracao}
 - Indicador de Risco Estatístico: ${contractData.riskScore}/100 (${contractData.riskLevel})
-- Motivos de Alerta Estatístico: ${contractData.redFlags?.join('; ') || 'Nenhum desvio crítico'}
+- Motivos de Alerta Estatístico: ${flagTitles(contractData).join('; ') || 'Nenhum desvio crítico'}
 ${customPrompt ? `\nINSTRUÇÕES ADICIONAIS DO INVESTIGADOR: ${customPrompt}` : ''}
 
 REGRAS DE RESPOSTA (Estrutura Obrigatória):
-1. **🔍 Diagnóstico OSINT & Redes de Influência**: Analise se o valor está no limiar do Ajuste Direto (€20.000), se há sinais de fracionamento ilícito de despesa (CCP Art. 19º) ou se a empresa foi criada recentemente especificamente para este procedimento.
+1. **🔍 Diagnóstico OSINT & Redes de Influência**: Analise se o valor está no limiar do Ajuste Direto (€20.000), se há sinais de fracionamento ilícito de despesa ou se a empresa foi criada recentemente especificamente para este procedimento.
 2. **🕸️ Hipótese de Cruzamento de Dados**: Especifique que registos de titulares de cargos públicos, declarações de interesses na Entidade da Transparência, redes de familiares/amigos ou ligações partidárias/autárquicas devem ser cruzados no Registo Central de Beneficiário Efetivo (RCBE) e Diário da República.
 3. **📜 3 Questões LADA (Pedido de Acesso a Documentos Administrativos)**: Formule 3 perguntas jurídicas concretas e fundamentadas para o jornalista ou auditor enviar ao organismo público a exigir cadernos de encargos, propostas concorrentes recusadas e atas de adjudicação.
 
@@ -80,34 +98,29 @@ Apresente a análise em formato Markdown limpo, profissional e rigoroso.`;
 
   async callOpenAICompatible(prompt) {
     const url = this.endpoint || 'https://api.groq.com/openai/v1/chat/completions';
-    const res = await axios.post(url, {
+    if (!this.apiKey) throw new Error('Chave de API em falta');
+    const data = await postJson(url, {
       model: this.model || 'llama-3.1-70b-versatile',
       messages: [
         { role: 'system', content: 'Você é um auditor sénior em contratação pública e investigação OSINT de redes de influência.' },
         { role: 'user', content: prompt }
       ]
-    }, {
-      headers: {
-        'Authorization': `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      timeout: 20000
-    });
-    return res.data.choices[0].message.content;
+    }, { headers: { Authorization: `Bearer ${this.apiKey}` } });
+    return data.choices[0].message.content;
   }
 
   async callOllama(prompt) {
     const endpoint = this.endpoint || 'http://localhost:11434/api/generate';
-    const res = await axios.post(endpoint, {
+    const data = await postJson(endpoint, {
       model: this.model || 'llama3',
-      prompt: prompt,
+      prompt,
       stream: false
-    }, { timeout: 15000 });
-    return res.data.response;
+    }, { timeoutMs: 60000 });
+    return data.response;
   }
 
   generateFallbackAnalysis(contract, wasError = false) {
-    const isHigh = contract.riskScore >= 60;
+    const isHigh = contract.riskScore >= 70;
     const val = contract.valorEuro || contract.valor || 0;
     return `### 🔍 Análise OSINT & Auditoria Cívica (Motor Heurístico Local)
 ${wasError ? '*Nota: A API de IA remota não respondeu ou a chave de API não foi introduzida nas definições. A apresentar parecer do motor heurístico local.*' : ''}
@@ -119,18 +132,18 @@ ${wasError ? '*Nota: A API de IA remota não respondeu ou a chave de API não fo
 - **Montante:** €${val.toLocaleString('pt-PT')}
 
 **Alertas de Concorrência & Redes de Influência:**
-${contract.redFlags?.map(rf => `- 🚨 **${rf}**`).join('\n') || '- Nenhuns alertas graves identificados.'}
+${flagTitles(contract).map(t => `- 🚨 **${t}**`).join('\n') || '- Nenhum alerta identificado.'}
 
 **Parecer OSINT do Auditor:**
 ${isHigh 
   ? `O procedimento apresenta características atípicas que requerem verificação de rede de influências. Destaca-se o montante de **€${val.toLocaleString('pt-PT')}** adjudicado sob o regime de **${contract.tipoProcedimento}**. Recomenda-se o cruzamento do NIF **${contract.nifAdjudicatario}** no Registo Central de Beneficiário Efetivo (RCBE) para identificar eventuais titulares de cargos públicos, familiares ou detentores de informação privilegiada.`
-  : `O contrato cumpre com os parâmetros habituais para adjudicação sob o valor limiar legal de €${val.toLocaleString('pt-PT')}. Não foram detetadas sobreposições societárias diretas ou desvios estatísticos significativos.`
+  : `Os critérios estatísticos aplicados não detetaram desvios significativos neste contrato de €${val.toLocaleString('pt-PT')}. A ausência de alertas não substitui uma verificação documental.`
 }
 
 **Recomendações LADA (Lei de Acesso a Documentos):**
 1. Requerer à **${contract.adjudicante}** a cópia integral das propostas concorrentes submetidas e atas de decisão.
 2. Solicitar ao Registo Comercial a data exata de constituição e a lista de gerentes/sócios de **${contract.adjudicatario}**.
-3. Cruzar contratos com a mesma descrição celebrados nos últimos 12 meses para detetar fracionamento de despesa (CCP Art. 19º).`;
+3. Cruzar contratos com a mesma descrição celebrados nos últimos 12 meses para detetar fracionamento de despesa.`;
   }
 }
 

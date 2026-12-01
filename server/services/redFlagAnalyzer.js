@@ -1,75 +1,170 @@
 /**
- * Motor de Algoritmos Red Flags - Lupa Cívica
- * Calcula o Índice de Risco Estatístico (0 a 100) baseado em critérios objetivos.
+ * Motor de Red Flags - Lupa Cívica
+ *
+ * Calcula um Índice de Risco Estatístico (0 a 100) por contrato a partir de
+ * critérios objetivos e explicáveis. Cada alerta indica o critério, o valor
+ * observado e o limiar usado. Um alerta NÃO é uma acusação: assinala um
+ * padrão que merece verificação humana.
+ *
+ * Todos os limiares estão em DEFAULT_RULES_CONFIG e podem ser alterados por
+ * chamada (ex.: testes, outros países, revisões do CCP).
  */
 
-export function analyzeContractRedFlags(contracts) {
-  // Mapear frequência de contratos por empresa e adjudicante
-  const companyContractsMap = new Map();
-  
-  contracts.forEach(c => {
+export const DEFAULT_RULES_CONFIG = {
+  baseScore: 10,
+  // Limite do ajuste direto (regime geral do CCP) por tipo de contrato, em euros.
+  directAwardLimits: {
+    empreitada: 30000,
+    default: 20000
+  },
+  // Faixa "imediatamente abaixo do limite": valor >= limite * nearLimitRatio e < limite.
+  nearLimitRatio: 0.95,
+  // Empresa constituída há poucos dias quando celebra o contrato.
+  recentCompanyMaxDays: 60,
+  // Janela (em anos económicos, incluindo o atual) para o acumulado entre o mesmo par.
+  cumulativeWindowYears: 3,
+  weights: {
+    EMP_RECENTE: 45,
+    FRACIONAMENTO_LIMITE: 35,
+    RECORRENCIA_AJUSTES: 20,
+    ACUMULADO_ACIMA_LIMITE: 30
+  },
+  levels: {
+    high: 70,
+    medium: 40
+  }
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function isDirectAward(contract) {
+  return String(contract.tipoProcedimento || '').toLowerCase().includes('ajuste');
+}
+
+export function directAwardLimitFor(contract, config = DEFAULT_RULES_CONFIG) {
+  const type = String(contract.tipoContrato || contract.objecto || '').toLowerCase();
+  return type.includes('empreitada') ? config.directAwardLimits.empreitada : config.directAwardLimits.default;
+}
+
+function yearOf(contract) {
+  const d = new Date(contract.dataCelebracao);
+  return Number.isNaN(d.getTime()) ? null : d.getFullYear();
+}
+
+function cpvDivision(contract) {
+  const match = String(contract.cpv || '').match(/^(\d{2})/);
+  return match ? match[1] : null;
+}
+
+function formatEuro(value) {
+  return `€${Number(value || 0).toLocaleString('pt-PT', { maximumFractionDigits: 2 })}`;
+}
+
+function mergeConfig(overrides = {}) {
+  return {
+    ...DEFAULT_RULES_CONFIG,
+    ...overrides,
+    directAwardLimits: { ...DEFAULT_RULES_CONFIG.directAwardLimits, ...(overrides.directAwardLimits || {}) },
+    weights: { ...DEFAULT_RULES_CONFIG.weights, ...(overrides.weights || {}) },
+    levels: { ...DEFAULT_RULES_CONFIG.levels, ...(overrides.levels || {}) }
+  };
+}
+
+/**
+ * @param {Array<object>} contracts contratos normalizados (ver docs/ARCHITECTURE.md)
+ * @param {object} [overrides] alterações a DEFAULT_RULES_CONFIG
+ * @returns {Array<object>} contratos com riskScore, riskLevel e flags
+ */
+export function analyzeContractRedFlags(contracts, overrides = {}) {
+  const config = mergeConfig(overrides);
+
+  // Ajustes diretos agrupados por par adjudicante/adjudicatário.
+  const directAwardsByPair = new Map();
+  for (const c of contracts) {
+    if (!isDirectAward(c)) continue;
     const key = `${c.nifAdjudicante}_${c.nifAdjudicatario}`;
-    if (!companyContractsMap.has(key)) companyContractsMap.set(key, []);
-    companyContractsMap.get(key).push(c);
-  });
+    if (!directAwardsByPair.has(key)) directAwardsByPair.set(key, []);
+    directAwardsByPair.get(key).push(c);
+  }
 
   return contracts.map(c => {
-    let riskScore = 10; // Risco base inicial
+    let riskScore = config.baseScore;
     const flags = [];
+    const value = Number(c.valorEuro) || 0;
+    const direct = isDirectAward(c);
 
-    // Critério 1: Empresa Recente (< 60 dias de vida ao assinar o contrato)
+    // Critério 1: empresa constituída pouco antes da celebração.
     if (c.dataConstituicaoEmpresa && c.dataCelebracao) {
-      const constDate = new Date(c.dataConstituicaoEmpresa);
-      const celebDate = new Date(c.dataCelebracao);
-      const diffDays = Math.floor((celebDate - constDate) / (1000 * 60 * 60 * 24));
-
-      if (diffDays >= 0 && diffDays <= 60) {
-        riskScore += 45;
+      const diffDays = Math.floor((new Date(c.dataCelebracao) - new Date(c.dataConstituicaoEmpresa)) / DAY_MS);
+      if (diffDays >= 0 && diffDays <= config.recentCompanyMaxDays) {
+        riskScore += config.weights.EMP_RECENTE;
         flags.push({
           code: 'EMP_RECENTE',
           severity: 'HIGH',
           title: 'Empresa Recém-Criada',
-          desc: `A empresa foi constituída apenas ${diffDays} dias antes de vencer o contrato de €${c.valorEuro.toLocaleString('pt-PT')}.`
+          desc: `A empresa foi constituída ${diffDays} dias antes da celebração do contrato de ${formatEuro(value)} (limiar: ${config.recentCompanyMaxDays} dias).`
         });
       }
     }
 
-    // Critério 2: Fracionamento de Despesa (Valores entre 19.500€ e 19.999€ em Ajuste Direto)
-    if (c.tipoProcedimento.toLowerCase().includes('ajuste') && c.valorEuro >= 19000 && c.valorEuro <= 19999) {
-      riskScore += 35;
-      flags.push({
-        code: 'FRACIONAMENTO_LIMITE',
-        severity: 'MEDIUM',
-        title: 'Valor Próximo do Limite Legal de Ajuste Direto',
-        desc: `Contrato no valor de €${c.valorEuro.toLocaleString('pt-PT')}, a escassos euros do limite legal de 20.000€.`
-      });
+    // Critério 2: ajuste direto com valor imediatamente abaixo do limite legal.
+    if (direct) {
+      const limit = directAwardLimitFor(c, config);
+      if (value >= limit * config.nearLimitRatio && value < limit) {
+        riskScore += config.weights.FRACIONAMENTO_LIMITE;
+        flags.push({
+          code: 'FRACIONAMENTO_LIMITE',
+          severity: 'MEDIUM',
+          title: 'Valor Próximo do Limite Legal de Ajuste Direto',
+          desc: `Contrato de ${formatEuro(value)}, a ${formatEuro(limit - value)} do limite de ${formatEuro(limit)} para ajuste direto.`
+        });
+      }
     }
 
-    // Critério 3: Recorrência de Ajustes Diretos com a Mesma Entidade
-    const pairKey = `${c.nifAdjudicante}_${c.nifAdjudicatario}`;
-    const pairHistory = companyContractsMap.get(pairKey) || [];
-    if (pairHistory.length > 1 && c.tipoProcedimento.toLowerCase().includes('ajuste')) {
-      riskScore += 20;
+    const pairHistory = direct ? directAwardsByPair.get(`${c.nifAdjudicante}_${c.nifAdjudicatario}`) || [] : [];
+
+    // Critério 3: vários ajustes diretos entre a mesma entidade e a mesma empresa.
+    if (direct && pairHistory.length > 1) {
+      riskScore += config.weights.RECORRENCIA_AJUSTES;
       flags.push({
         code: 'RECORRENCIA_AJUSTES',
         severity: 'MEDIUM',
         title: 'Recorrência de Ajustes Diretos',
-        desc: `Foram identificados ${pairHistory.length} contratos por Ajuste Direto celebrados entre esta entidade e esta empresa.`
+        desc: `Existem ${pairHistory.length} contratos por ajuste direto entre esta entidade e esta empresa nos dados carregados.`
       });
     }
 
-    // Limitar pontuação máxima a 100
-    const finalScore = Math.min(100, riskScore);
-    
-    let riskLevel = 'BAIXO';
-    if (finalScore >= 70) riskLevel = 'ELEVADO';
-    else if (finalScore >= 40) riskLevel = 'MÉDIO';
+    // Critério 4: acumulado de ajustes diretos (mesmo par, mesma divisão CPV quando conhecida)
+    // no ano do contrato e nos anos anteriores da janela, igual ou superior ao limite.
+    // Indicador inspirado na regra de limitação de convites (art. 113.º do CCP); não substitui análise jurídica.
+    const year = yearOf(c);
+    if (direct && year !== null && pairHistory.length > 1) {
+      const division = cpvDivision(c);
+      const window = pairHistory.filter(other => {
+        const y = yearOf(other);
+        if (y === null || y > year || y <= year - config.cumulativeWindowYears) return false;
+        if (new Date(other.dataCelebracao) > new Date(c.dataCelebracao)) return false;
+        const otherDivision = cpvDivision(other);
+        return division === null || otherDivision === null || division === otherDivision;
+      });
+      const cumulative = window.reduce((sum, other) => sum + (Number(other.valorEuro) || 0), 0);
+      const limit = directAwardLimitFor(c, config);
+      if (window.length > 1 && cumulative >= limit) {
+        riskScore += config.weights.ACUMULADO_ACIMA_LIMITE;
+        flags.push({
+          code: 'ACUMULADO_ACIMA_LIMITE',
+          severity: 'HIGH',
+          title: 'Acumulado de Ajustes Diretos Acima do Limite',
+          desc: `Somando ${window.length} ajustes diretos entre este par (${year - config.cumulativeWindowYears + 1}–${year}${division ? `, CPV ${division}` : ''}), o acumulado é ${formatEuro(cumulative)}, acima do limite de ${formatEuro(limit)}.`
+        });
+      }
+    }
 
-    return {
-      ...c,
-      riskScore: finalScore,
-      riskLevel,
-      flags
-    };
+    const finalScore = Math.min(100, riskScore);
+    let riskLevel = 'BAIXO';
+    if (finalScore >= config.levels.high) riskLevel = 'ELEVADO';
+    else if (finalScore >= config.levels.medium) riskLevel = 'MÉDIO';
+
+    return { ...c, riskScore: finalScore, riskLevel, flags };
   });
 }
