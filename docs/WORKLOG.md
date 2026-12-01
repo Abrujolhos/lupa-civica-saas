@@ -7,3 +7,9 @@
 **Verificado:** `npm ci && npm test` (28/28); `npm run build`; servidor e interface em Chrome headless (dashboard, grafo, contratos, importação de CSV, Ctrl+K) sem erros de página.
 
 **Pendente:** tornar o repositório público; validar a importação com um ficheiro real do IMPIC.
+
+## 2026-12-01 (2) — Claude
+
+**Feito:** merge do PR #1; botão de análise com IA na ficha do contrato (faltava na UI); ficha fecha com Escape/clique fora.
+
+**Verificado:** clone limpo do `main`: `npm ci`, 28/28 testes, build; fluxo completo na interface (importar, contratos, ficha, IA, grafo) sem erros.

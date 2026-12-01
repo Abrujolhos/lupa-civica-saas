@@ -3,6 +3,7 @@
 ## [Unreleased] — 2026-12-01
 
 ### Added
+- Botão **Analisar com IA** na ficha do contrato, com o parecer formatado (antes só existia na API).
 - Importador de dados abertos do Portal BASE / IMPIC (XLSX e CSV) pela interface (`POST /api/import`) e pela CLI (`npm run import`), com mapeamento tolerante de colunas e relatório de colunas em falta.
 - Persistência local dos contratos importados (`data/contracts.json`) e reposição da demonstração.
 - Regra `ACUMULADO_ACIMA_LIMITE` (acumulado de ajustes diretos do mesmo par em 3 anos económicos).
@@ -12,6 +13,7 @@
 - Documentação completa: README, STATUS, INSTALL, USAGE, AGENTS, docs/*, ADR-0001, roadmap.
 
 ### Fixed
+- A ficha do contrato passa a fechar com Escape ou clique fora.
 - O servidor não arrancava num clone limpo (`axios` não estava nas dependências); substituído por `fetch` nativo com timeout.
 - A interface não passava dados aos separadores e o dashboard falhava ao abrir.
 - O menu Ctrl+K não navegava (prop com nome errado) e não recebia contratos.

@@ -1,12 +1,67 @@
-import React, { useState } from 'react';
-import { Search, ShieldAlert, Download, AlertCircle, CheckCircle2, Clock, X, Code, LayoutGrid, List, FileSpreadsheet, ExternalLink } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, ShieldAlert, Download, AlertCircle, CheckCircle2, Clock, X, Code, LayoutGrid, List, FileSpreadsheet, ExternalLink, Bot, RefreshCw } from 'lucide-react';
 import { JSONTree } from 'react-json-tree';
+
+// Formatação mínima do Markdown devolvido pela IA (títulos, listas, negrito, itálico).
+function renderInline(text, keyPrefix) {
+  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean).map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={`${keyPrefix}-${i}`} class="text-white">{part.slice(2, -2)}</strong>;
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) return <em key={`${keyPrefix}-${i}`} class="text-gray-400">{part.slice(1, -1)}</em>;
+    return <span key={`${keyPrefix}-${i}`}>{part}</span>;
+  });
+}
+
+function SimpleMarkdown({ text }) {
+  return (
+    <div class="space-y-1.5">
+      {text.split('\n').map((line, i) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={i} class="h-1" />;
+        const heading = trimmed.match(/^#{1,6}\s+(.*)$/);
+        if (heading) return <p key={i} class="font-bold text-white text-[13px] pt-1">{renderInline(heading[1], i)}</p>;
+        const bullet = trimmed.match(/^(?:[-*]|\d+\.)\s+(.*)$/);
+        if (bullet) return <p key={i} class="pl-3">• {renderInline(bullet[1], i)}</p>;
+        return <p key={i}>{renderInline(trimmed, i)}</p>;
+      })}
+    </div>
+  );
+}
 
 export default function ContractsTab({ contracts = [] }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [riskFilter, setRiskFilter] = useState('ALL');
   const [viewMode, setViewMode] = useState('KANBAN'); // KANBAN | TABLE
   const [selectedContract, setSelectedContract] = useState(null);
+  const [aiState, setAiState] = useState({ contractId: null, loading: false, text: '', error: '' });
+
+  const openContract = (contract) => {
+    setSelectedContract(contract);
+    setAiState({ contractId: null, loading: false, text: '', error: '' });
+  };
+
+  useEffect(() => {
+    if (!selectedContract) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setSelectedContract(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedContract]);
+
+  const runAiAnalysis = async () => {
+    const contract = selectedContract;
+    setAiState({ contractId: contract.id, loading: true, text: '', error: '' });
+    try {
+      const res = await fetch('/api/ai/analyze-contract', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contract })
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      setAiState({ contractId: contract.id, loading: false, text: body.analysis, error: '' });
+    } catch (err) {
+      setAiState({ contractId: contract.id, loading: false, text: '', error: err.message });
+    }
+  };
 
   const themeJSON = {
     scheme: 'monokai',
@@ -112,7 +167,7 @@ export default function ContractsTab({ contracts = [] }) {
                 {col.items.map((c, cIdx) => (
                   <div
                     key={cIdx}
-                    onClick={() => setSelectedContract(c)}
+                    onClick={() => openContract(c)}
                     class="glass-card glass-card-hover p-4 rounded-xl cursor-pointer border border-slate-800 hover:border-trycompai-500 space-y-2.5 transition-all"
                   >
                     <div class="flex justify-between items-start">
@@ -158,7 +213,7 @@ export default function ContractsTab({ contracts = [] }) {
               </thead>
               <tbody class="divide-y divide-slate-800">
                 {filteredContracts.map((c, idx) => (
-                  <tr key={idx} onClick={() => setSelectedContract(c)} class="hover:bg-slate-800/50 cursor-pointer transition-colors">
+                  <tr key={idx} onClick={() => openContract(c)} class="hover:bg-slate-800/50 cursor-pointer transition-colors">
                     <td class="px-6 py-4">
                       <p class="font-bold text-white text-xs">{c.objecto}</p>
                       <p class="text-[11px] text-gray-400 font-mono">{c.tipoProcedimento} - {c.dataCelebracao}</p>
@@ -185,8 +240,8 @@ export default function ContractsTab({ contracts = [] }) {
 
       {/* Drawer Slide-Over Lateral com Inspecionador JSON Tree */}
       {selectedContract && (
-        <div class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex justify-end animate-fade-in">
-          <div class="w-full max-w-xl glass-card border-l border-slate-700 h-full p-6 space-y-6 overflow-y-auto bg-[#161F33] text-white">
+        <div class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex justify-end animate-fade-in" onClick={() => setSelectedContract(null)}>
+          <div onClick={(e) => e.stopPropagation()} class="w-full max-w-xl glass-card border-l border-slate-700 h-full p-6 space-y-6 overflow-y-auto bg-[#161F33] text-white">
             <div class="flex items-center justify-between border-b border-slate-800 pb-4">
               <div>
                 <span class="text-xs uppercase font-bold tracking-wider text-trycompai-400">Inspeção Detalhada do Contrato</span>
@@ -218,6 +273,30 @@ export default function ContractsTab({ contracts = [] }) {
                   </div>
                 ) : (
                   <p class="text-emerald-400 text-[11px]">Nenhum alerta estatístico ativado para este contrato.</p>
+                )}
+              </div>
+
+              {/* Análise assistida por IA */}
+              <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="font-bold text-white uppercase tracking-wider text-xs flex items-center gap-1.5">
+                    <Bot class="w-4 h-4 text-emerald-400" /> Análise assistida por IA
+                  </span>
+                  <button
+                    onClick={runAiAnalysis}
+                    disabled={aiState.loading}
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-slate-950 font-semibold text-xs"
+                  >
+                    {aiState.loading ? <RefreshCw class="w-3.5 h-3.5 animate-spin" /> : <Bot class="w-3.5 h-3.5" />}
+                    {aiState.loading ? 'A analisar...' : (aiState.text ? 'Analisar de novo' : 'Analisar com IA')}
+                  </button>
+                </div>
+                <p class="text-[11px] text-gray-400">Gera hipóteses de verificação e perguntas para pedir documentos à entidade. Não é uma conclusão: confirme sempre nos documentos originais.</p>
+                {aiState.error && aiState.contractId === selectedContract.id && (
+                  <p class="text-[11px] text-rose-300">Erro: {aiState.error}</p>
+                )}
+                {aiState.text && aiState.contractId === selectedContract.id && (
+                  <div class="text-[12px] leading-relaxed text-gray-200 bg-slate-950 border border-slate-800 rounded-lg p-3 max-h-96 overflow-y-auto"><SimpleMarkdown text={aiState.text} /></div>
                 )}
               </div>
 
