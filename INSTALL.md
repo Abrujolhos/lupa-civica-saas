@@ -52,6 +52,20 @@ npm start          # serve API e interface compilada na porta PORT
 
 Ver [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+## Servidor MCP
+
+Para consultar os dados a partir de um assistente de IA (Claude Desktop, Claude Code ou outro cliente MCP), acrescente à configuração do cliente:
+
+```json
+{
+  "mcpServers": {
+    "lupa-civica": { "command": "node", "args": ["/caminho/para/lupa-civica-saas/server/mcp/stdio.js"] }
+  }
+}
+```
+
+Ou `npm run mcp` para arrancar à mão. Usa os mesmos dados da app (`data/contracts.json`, ou a demonstração).
+
 ## Testes
 
 ```bash

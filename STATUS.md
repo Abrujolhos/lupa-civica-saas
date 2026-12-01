@@ -15,7 +15,14 @@ Fonte de verdade do estado real. Prevalece sobre roadmaps antigos. Última atual
 | Análise com IA (Groq/OpenAI/OpenRouter/Ollama) e fallback heurístico sem chave | Fallback testado em `test/api.test.js`; chamada real a fornecedor não testada |
 | CI (GitHub Actions, Node 20 e 22: testes + build) | `.github/workflows/ci.yml` |
 
-Total: 28 testes, todos a passar.
+| Servidor MCP (stdio): `search_contracts`, `get_entity_profile`, `get_kpis`, `list_rules` | `test/mcp.test.js`; arranque e `initialize` verificados |
+| Configuração de IA gravada localmente + botão "Testar ligação" com motivo real | `test/platform.test.js`; verificado na UI |
+| Limite de pedidos por minuto (429 com motivo e Retry-After) | `test/platform.test.js` |
+| KPIs de utilização (importações, contratos importados, análises IA) | `test/platform.test.js`; bloco no dashboard |
+| Reportar problema/sugestão (templates de issues + link na UI) | `.github/ISSUE_TEMPLATE/` |
+| Página de apresentação `/sobre.html` | Verificada em Chrome headless |
+
+Total: 37 testes, todos a passar.
 
 ## Conformidade com a checklist de produto Hey.AI
 
@@ -26,27 +33,31 @@ Detalhe em [docs/AUDIT-2026-12-01.md](docs/AUDIT-2026-12-01.md).
 | Documentação completa | ✅ |
 | Testes, CI, branch + PR | ✅ |
 | API REST usada pela própria UI | ✅ |
-| Dashboard de KPIs | ✅ (falta KPI de uso) |
-| MCP e chaves de API por conta | ❌ fase 4 |
+| Dashboard de KPIs | ✅ incluindo KPIs de uso |
+| MCP | ✅ stdio local; MCP por HTTP com chaves: fase 4 |
+| Chaves de API por conta | ❌ fase 4 |
 | Contas, organizações, convites | ❌ fase 4 (reutilizar do HeyLead) |
-| Configuração de IA persistida + botão "Testar" | ❌ |
-| Suporte na app (reportar bug) | ❌ fase 4 |
-| Landing page | ❌ fase 6 |
+| Configuração de IA persistida + botão "Testar" | ✅ |
+| Suporte na app | ⚠️ link para issues com templates; quadro interno na fase 4 |
+| Landing page | ✅ `/sobre.html` |
 | Identidade visual Hey.AI na interface | ❌ por decidir |
-| Filas, limites por minuto, retries | ❌ fase 1–2 |
+| Limites por minuto | ✅ por IP; por conta na fase 4 |
+| Filas e retries | ❌ fases 1 e 4 |
+| Demonstração pública (Vercel) | ⚠️ preparada (`vercel.json`, `api/index.js`); falta importar o projeto na Vercel |
 
 ## Limitações conhecidas
 
 - **Mapeamento de colunas não validado contra o ficheiro oficial completo.** Os aliases cobrem os nomes conhecidos das fontes, mas o teste usa amostras construídas. Primeira tarefa: importar um ficheiro anual real e ajustar `COLUMN_ALIASES` se necessário.
 - **`EMP_RECENTE` não dispara em dados reais**: os ficheiros do IMPIC não trazem a data de constituição das empresas.
 - **Armazenamento em JSON e memória** (`data/contracts.json`). Para ficheiros de vários anos será preciso SQLite (planeado).
-- **Sem contas, sem chaves de API, sem MCP** (planeado, fase 4).
-- **Configuração de IA em memória**: perde-se ao reiniciar o servidor; a chave não é persistida.
+- **Sem contas nem chaves de API** (planeado, fase 4). O MCP existe por stdio local.
 - **Conteúdo do separador "Dossiê"** (orçamento, entidades financiadoras, marcos) é texto estático de apresentação, não verificado.
 - **Métricas de "ROI cívico"** no dashboard são estimativas (2 h poupadas por contrato a 20 €/h), não medições.
 
 ## Pendentes do utilizador
 
+- Importar o projeto na Vercel para pôr a demonstração online (ver [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#demonstração-pública-na-vercel)). O conector da Vercel não tem permissão para criar projetos.
+- Aprovar o plano da fase 4 ([docs/superpowers/plans/2026-12-01-fase4-contas-plataforma.md](docs/superpowers/plans/2026-12-01-fase4-contas-plataforma.md)).
 - Decidir se a interface passa a usar a identidade visual Hey.AI.
 - Aprovar o plano da fase 1 ([docs/superpowers/plans/2026-12-01-fase1-sqlite-ingestao.md](docs/superpowers/plans/2026-12-01-fase1-sqlite-ingestao.md)).
 

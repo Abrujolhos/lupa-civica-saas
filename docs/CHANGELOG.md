@@ -3,6 +3,14 @@
 ## [Unreleased] — 2026-12-01
 
 ### Added
+- Servidor MCP (stdio): `search_contracts`, `get_entity_profile`, `get_kpis`, `list_rules`.
+- Configuração de IA gravada em `data/settings.json` e botão "Testar ligação" com o motivo real da falha.
+- Limite de pedidos por IP e por minuto.
+- KPIs de utilização no dashboard e em `/api/analytics`.
+- Templates de issues e link "Reportar problema" na interface.
+- Página de apresentação `/sobre.html`.
+- Modo demonstração e configuração para a Vercel (`vercel.json`, `api/index.js`).
+- Plano da fase 4 (contas e plataforma).
 - Auditoria de conformidade (`docs/AUDIT-2026-12-01.md`), spec do MVP e plano da fase 1 em `docs/superpowers/`, tabela de conformidade no STATUS, marca "by Hey.AI" no README.
 - Botão **Analisar com IA** na ficha do contrato, com o parecer formatado (antes só existia na API).
 - Importador de dados abertos do Portal BASE / IMPIC (XLSX e CSV) pela interface (`POST /api/import`) e pela CLI (`npm run import`), com mapeamento tolerante de colunas e relatório de colunas em falta.

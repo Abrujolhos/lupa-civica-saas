@@ -12,7 +12,14 @@
 - [x] API REST com ordenação por risco, filtros e limite
 - [x] Dashboard, grafo, explorador de contratos, Ctrl+K
 - [x] Análise com IA (4 fornecedores) e fallback heurístico offline
-- [x] Testes automáticos (28) e CI
+- [x] Servidor MCP (stdio) com 4 ferramentas
+- [x] Configuração de IA gravada localmente e botão "Testar ligação"
+- [x] Limite de pedidos por minuto
+- [x] KPIs de utilização
+- [x] Reportar problema (templates de issues)
+- [x] Página de apresentação `/sobre.html`
+- [x] Modo demonstração e configuração para Vercel
+- [x] Testes automáticos (37) e CI
 
 ## Planeadas
 
@@ -24,6 +31,6 @@
 - [ ] Página pública de metodologia
 - [ ] Detetor de oportunidades para pequenos fornecedores
 - [ ] Catálogo de fundos, verificação de elegibilidade e construtor de dossiês
-- [ ] Chaves de API, servidor MCP, contas e organizações, listas de seguimento
+- [ ] Chaves de API, MCP por HTTP, contas e organizações, listas de seguimento, suporte interno (fase 4)
 - [ ] Executor local de tarefas agendadas e briefing diário
 - [ ] Interface em inglês, revisão de acessibilidade
