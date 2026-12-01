@@ -43,7 +43,7 @@ Detalhe em [docs/AUDIT-2026-12-01.md](docs/AUDIT-2026-12-01.md).
 | Identidade visual Hey.AI na interface | ❌ por decidir |
 | Limites por minuto | ✅ por IP; por conta na fase 4 |
 | Filas e retries | ❌ fases 1 e 4 |
-| Demonstração pública (Vercel) | ⚠️ preparada (`vercel.json`, `api/index.js`); falta importar o projeto na Vercel |
+| Demonstração pública (Vercel) | ✅ https://lupa-civica-saas.vercel.app (verificada 2026-12-01: `/api/health`, dashboard) |
 
 ## Limitações conhecidas
 
@@ -56,7 +56,6 @@ Detalhe em [docs/AUDIT-2026-12-01.md](docs/AUDIT-2026-12-01.md).
 
 ## Pendentes do utilizador
 
-- Importar o projeto na Vercel para pôr a demonstração online (ver [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#demonstração-pública-na-vercel)). O conector da Vercel não tem permissão para criar projetos.
 - Aprovar o plano da fase 4 ([docs/superpowers/plans/2026-12-01-fase4-contas-plataforma.md](docs/superpowers/plans/2026-12-01-fase4-contas-plataforma.md)).
 - Decidir se a interface passa a usar a identidade visual Hey.AI.
 - Aprovar o plano da fase 1 ([docs/superpowers/plans/2026-12-01-fase1-sqlite-ingestao.md](docs/superpowers/plans/2026-12-01-fase1-sqlite-ingestao.md)).
