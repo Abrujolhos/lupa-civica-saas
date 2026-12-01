@@ -11,6 +11,7 @@ Fonte de verdade do estado real. Prevalece sobre roadmaps antigos. Última atual
 | 4 regras de red flags com limiares configuráveis | `test/redFlagAnalyzer.test.js` (11 testes) |
 | API REST: contratos (ordenados por risco, filtros, limite), analytics, grafo, importação, reposição, IA | `test/api.test.js` |
 | Interface: dashboard, grafo, contratos (kanban/tabela), dossiê, Ctrl+K, aviso de dados de demonstração | Verificado em Chrome headless, sem erros de página |
+| Fluxo MVP completo: importar CSV → ver contratos ordenados por risco → abrir ficha com alertas → Analisar com IA → grafo | Verificado em Chrome headless a partir de um clone limpo do `main` (2026-12-01) |
 | Análise com IA (Groq/OpenAI/OpenRouter/Ollama) e fallback heurístico sem chave | Fallback testado em `test/api.test.js`; chamada real a fornecedor não testada |
 | CI (GitHub Actions, Node 20 e 22: testes + build) | `.github/workflows/ci.yml` |
 
@@ -28,7 +29,6 @@ Total: 28 testes, todos a passar.
 
 ## Pendentes do utilizador
 
-- Tornar o repositório público no GitHub.
 - Importar um ficheiro real de dados.gov.pt e confirmar o mapeamento de colunas.
 
 ## Próximas prioridades
