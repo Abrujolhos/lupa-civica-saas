@@ -102,22 +102,46 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const handleSaveAiConfig = (e) => {
-    e.preventDefault();
-    fetch('/api/ai/config', {
+  const [testStatus, setTestStatus] = useState(null);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/health').then(r => r.json()).then(h => setIsDemoMode(Boolean(h.demoMode))).catch(() => {});
+  }, []);
+
+  const saveAiConfig = async () => {
+    const res = await fetch('/api/ai/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(aiConfig)
-    })
-      .then(res => res.json())
-      .then(data => {
-        setSaveStatus('Configuração gravada com sucesso!');
-        setTimeout(() => {
-          setSaveStatus('');
-          setIsAiSettingsOpen(false);
-        }, 1500);
-      })
-      .catch(err => setSaveStatus('Erro ao gravar configuração.'));
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+    setAiConfig({ ...aiConfig, ...body.config, apiKey: '' });
+    return body;
+  };
+
+  const handleSaveAiConfig = async (e) => {
+    e.preventDefault();
+    try {
+      await saveAiConfig();
+      setSaveStatus('Configuração gravada.');
+      setTimeout(() => { setSaveStatus(''); setIsAiSettingsOpen(false); }, 1200);
+    } catch (err) {
+      setSaveStatus(`Erro ao gravar: ${err.message}`);
+    }
+  };
+
+  const handleTestAi = async () => {
+    setTestStatus({ loading: true });
+    try {
+      await saveAiConfig();
+      const res = await fetch('/api/ai/test', { method: 'POST' });
+      const body = await res.json();
+      setTestStatus({ ok: Boolean(body.ok), reason: body.reason || body.error || `HTTP ${res.status}` });
+    } catch (err) {
+      setTestStatus({ ok: false, reason: err.message });
+    }
   };
 
   return (
@@ -269,14 +293,18 @@ export default function App() {
         <div className="flex items-center space-x-4">
           <span className="flex items-center space-x-1.5 text-emerald-400 font-mono">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block"></span>
-            <span>{loadError ? 'Servidor indisponível' : 'Servidor local ativo'}</span>
+            <span>{loadError ? 'Servidor indisponível' : isDemoMode ? 'Demonstração pública' : 'Servidor local ativo'}</span>
           </span>
           <span className="text-slate-600">|</span>
           <span>Fonte: Portal BASE & Diário da República</span>
+          <span className="text-slate-600">|</span>
+          <a href="/sobre.html" className="hover:text-slate-200 underline">Sobre</a>
+          <span className="text-slate-600">|</span>
+          <a href="https://github.com/Abrujolhos/lupa-civica-saas/issues/new/choose" target="_blank" rel="noreferrer" className="hover:text-slate-200 underline">Reportar problema ou sugestão</a>
         </div>
         <div className="flex items-center space-x-4 text-slate-500">
           <span>Taxa Padrão Auditoria: <strong>€20/hora</strong></span>
-          <span>Execução local · código aberto (MIT)</span>
+          <span>by Hey.AI · código aberto (MIT)</span>
         </div>
       </footer>
 
@@ -380,6 +408,22 @@ export default function App() {
                 </>
               )}
 
+              {isDemoMode && (
+                <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs rounded-lg">
+                  Demonstração pública: a configuração de IA está desativada e a análise usa o motor heurístico local. Instale a app para usar a sua chave.
+                </div>
+              )}
+
+              {aiConfig.hasApiKey && !aiConfig.apiKey && (
+                <p className="text-[11px] text-slate-400">Há uma chave guardada. Deixe o campo vazio para a manter.</p>
+              )}
+
+              {testStatus && (
+                <div className={`p-2.5 text-xs rounded-lg border ${testStatus.loading ? 'border-slate-700 text-slate-300' : testStatus.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-300'}`}>
+                  {testStatus.loading ? 'A testar ligação...' : `${testStatus.ok ? 'OK' : 'Falhou'}: ${testStatus.reason}`}
+                </div>
+              )}
+
               {saveStatus && (
                 <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs rounded-lg flex items-center space-x-2">
                   <Check className="w-4 h-4" />
@@ -396,7 +440,16 @@ export default function App() {
                   Cancelar
                 </button>
                 <button
+                  type="button"
+                  onClick={handleTestAi}
+                  disabled={isDemoMode || testStatus?.loading}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700"
+                >
+                  Testar ligação
+                </button>
+                <button
                   type="submit"
+                  disabled={isDemoMode}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-md shadow-emerald-950/40"
                 >
                   Guardar Definições

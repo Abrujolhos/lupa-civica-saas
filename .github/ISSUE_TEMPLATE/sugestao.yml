@@ -1,0 +1,14 @@
+name: Sugestão
+description: Ideia, nova regra de alerta ou nova fonte de dados
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: A sugestão
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Porque é útil e para quem
