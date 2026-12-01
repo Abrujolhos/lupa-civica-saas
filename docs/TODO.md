@@ -1,6 +1,7 @@
 # Tarefas
 
 ## Alta prioridade
+- [ ] Importar o projeto na Vercel para pôr a demonstração online (passo manual, ver DEPLOYMENT.md)
 - [ ] Importar um ficheiro anual real do IMPIC e validar `COLUMN_ALIASES` (adicionar fixture anonimizado)
 - [ ] Esquema SQLite e migração do `contractStore`
 - [ ] Ingestão agendada dos ficheiros IMPIC e avisos do Diário da República
@@ -9,7 +10,6 @@
 
 ## Média prioridade
 - [ ] Regras: modificações contratuais, concentração por entidade, fracionamento a 12 meses, atraso de publicação, concorrente único
-- [ ] Persistir a configuração de IA (sem expor a chave) e botão "Testar ligação"
 - [ ] Paginação na tabela de contratos e no grafo
 - [ ] Separar o bundle (aviso de chunk > 500 kB)
 - [ ] Página de metodologia

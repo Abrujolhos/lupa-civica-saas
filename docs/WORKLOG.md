@@ -13,3 +13,11 @@
 **Feito:** merge do PR #1; botão de análise com IA na ficha do contrato (faltava na UI); ficha fecha com Escape/clique fora.
 
 **Verificado:** clone limpo do `main`: `npm ci`, 28/28 testes, build; fluxo completo na interface (importar, contratos, ficha, IA, grafo) sem erros.
+
+## 2026-12-01 (3) — Claude
+
+**Feito:** PR #3 (auditoria) e PR #4 (MCP, config IA + Testar, limites, KPIs de uso, reportar problema, landing, modo demo/Vercel); plano da fase 4.
+
+**Verificado:** 37/37 testes, build, MCP `initialize` por stdio, UI em Chrome headless (KPIs de uso, Testar ligação com motivo, `/sobre.html`).
+
+**Pendente:** importar o projeto na Vercel (403 no conector); aprovação dos planos das fases 1 e 4.

@@ -32,8 +32,8 @@ This is an **early-stage project**. What works today, with tests:
 | Buyer → supplier relationship graph | ✅ Working |
 | Dashboard, contract explorer (kanban/table), Ctrl+K search | ✅ Working |
 | AI-assisted contract review (Groq/OpenAI/OpenRouter/Ollama, or offline heuristic fallback) | ✅ Working, configured in the UI |
-| REST API | ✅ Working (see [docs/API.md](docs/API.md)) |
-| Automated ingestion, database, MCP server, accounts | 🗓️ Planned, see [roadmap](docs/PLANO.md) |
+| REST API and MCP server (stdio) | ✅ Working (see [docs/API.md](docs/API.md)) |
+| Automated ingestion, database, accounts, API keys, MCP over HTTP | 🗓️ Planned, see [roadmap](docs/PLANO.md) |
 
 The app ships with a small **fictitious demo dataset** so it runs without any download. To analyse real contracts, import the official file (see [Quick start](#quick-start)).
 
@@ -73,6 +73,8 @@ npm run import -- path/to/contratos2025.xlsx
 ```
 
 Imported data stays on your machine in `data/contracts.json` (git-ignored).
+
+**Use it from an AI assistant (MCP):** add `node server/mcp/stdio.js` as an MCP server in your client. Tools: `search_contracts`, `get_entity_profile`, `get_kpis`, `list_rules`. See [INSTALL.md](INSTALL.md#servidor-mcp).
 
 **Run the tests:**
 
