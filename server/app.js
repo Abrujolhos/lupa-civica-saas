@@ -10,6 +10,7 @@ import llmService from './services/llmService.js';
 import { dossier } from './content/dossier.js';
 import { createSettingsStore } from './services/settingsStore.js';
 import { rateLimit } from './middleware/rateLimit.js';
+import { createLiveSync, SYNC_DEFAULTS } from './services/liveSync.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -31,6 +32,7 @@ export function createApp({
   store,
   settings = createSettingsStore(),
   serveFrontend = true,
+  liveSync = createLiveSync({ store }),
   demoMode = process.env.DEMO_MODE === '1',
   limits = { general: Number(process.env.RATE_LIMIT_PER_MIN || 300), heavy: Number(process.env.RATE_LIMIT_HEAVY_PER_MIN || 20) }
 }) {
@@ -123,6 +125,41 @@ export function createApp({
     } catch (err) {
       console.error('[import] Falha:', err);
       res.status(400).json({ error: `Não foi possível ler o ficheiro: ${err.message}` });
+    }
+  });
+
+  // Recolha em tempo real do Portal BASE. Corpo: { days, maxContracts, maxDetails }.
+  // Na Vercel (sem trabalho em segundo plano) espera pelo fim, com limites menores.
+  app.post('/api/sync/base', heavyLimit, async (req, res) => {
+    const body = req.body || {};
+    const clamp = (v, def, max) => Math.max(0, Math.min(Number(v ?? def) || 0, max));
+    const options = demoMode
+      ? { days: clamp(body.days, 3, 7), maxContracts: clamp(body.maxContracts, 100, 150), maxDetails: clamp(body.maxDetails, 12, 20), concurrency: 4 }
+      : {
+          days: clamp(body.days, SYNC_DEFAULTS.days, 60),
+          maxContracts: clamp(body.maxContracts, SYNC_DEFAULTS.maxContracts, 5000),
+          maxDetails: clamp(body.maxDetails, SYNC_DEFAULTS.maxDetails, 1000)
+        };
+    if (demoMode || req.query.wait === '1') {
+      const status = await liveSync.runAndWait(options);
+      return res.status(status.error ? 502 : 200).json({ status, data: store.getMeta() });
+    }
+    res.status(202).json({ status: liveSync.start(options), data: store.getMeta() });
+  });
+
+  app.get('/api/sync/status', (req, res) => {
+    res.json({ status: liveSync.getStatus(), data: store.getMeta() });
+  });
+
+  // Detalhe de um contrato. Para contratos do Portal BASE ainda sem detalhe, pede-o ao portal.
+  app.get('/api/contracts/:id', async (req, res) => {
+    try {
+      const contract = await liveSync.fetchOne(req.params.id);
+      res.json({ contract });
+    } catch (err) {
+      const fallback = store.getAnalyzedById(req.params.id);
+      if (err.status === 404 || !fallback) return res.status(err.status || 502).json({ error: err.message });
+      res.json({ contract: fallback, warning: `Detalhe do Portal BASE indisponível: ${err.message}` });
     }
   });
 

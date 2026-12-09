@@ -76,6 +76,60 @@ export default function App() {
     }
   };
 
+  // Recolha em tempo real do Portal BASE
+  const [syncState, setSyncState] = useState(null);
+  const syncTimer = useRef(null);
+
+  const describeSync = (st) => {
+    if (!st) return '';
+    if (st.phase === 'lista') return `A recolher do Portal BASE: ${st.fetched || 0} contratos (página ${st.pagesDone || 0})...`;
+    if (st.phase === 'detalhe') return `A obter detalhe dos contratos com indícios: ${st.detailsDone || 0}/${st.detailsPlanned || 0}...`;
+    if (st.phase === 'a iniciar') return 'A ligar ao Portal BASE...';
+    if (st.phase === 'erro') return `Erro: ${st.error}`;
+    if (st.phase === 'concluído') return `Recolha concluída: ${st.result?.contracts ?? 0} contratos, ${st.result?.detailed ?? 0} com detalhe.`;
+    return '';
+  };
+
+  const pollSync = useCallback(async () => {
+    try {
+      const body = await fetch('/api/sync/status').then(r => r.json());
+      setSyncState(body.status);
+      if (body.status?.running) {
+        if (body.status.phase === 'detalhe') loadData();
+        syncTimer.current = setTimeout(pollSync, 2500);
+      } else {
+        syncTimer.current = null;
+        await loadData();
+      }
+    } catch {
+      syncTimer.current = setTimeout(pollSync, 5000);
+    }
+  }, [loadData]);
+
+  useEffect(() => {
+    // Retomar o acompanhamento se uma recolha já estiver a correr (ex.: página recarregada).
+    fetch('/api/sync/status').then(r => r.json()).then(b => { if (b.status?.running) pollSync(); }).catch(() => {});
+    return () => syncTimer.current && clearTimeout(syncTimer.current);
+  }, [pollSync]);
+
+  const handleSyncBase = async (days = 7) => {
+    setImportStatus('');
+    setSyncState({ running: true, phase: 'a iniciar' });
+    try {
+      const res = await fetch('/api/sync/base', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ days })
+      });
+      const body = await res.json();
+      setSyncState(body.status || { phase: 'erro', error: body.error || `HTTP ${res.status}` });
+      if (res.status === 202) pollSync();
+      else await loadData();
+    } catch (err) {
+      setSyncState({ phase: 'erro', error: err.message });
+    }
+  };
+
   const handleResetDemo = async () => {
     await fetch('/api/data/reset', { method: 'POST' });
     setImportStatus('Dados de demonstração repostos.');
@@ -219,6 +273,15 @@ export default function App() {
 
         {/* Right Action Menu */}
         <div className="flex items-center space-x-3">
+          <button
+            onClick={() => handleSyncBase(7)}
+            disabled={Boolean(syncState?.running)}
+            className="flex items-center space-x-2 bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-wait text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+            title="Recolher em tempo real os ajustes diretos publicados no Portal BASE (base.gov.pt) nos últimos 7 dias"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncState?.running ? 'animate-spin' : ''}`} />
+            <span>{syncState?.running ? 'A recolher...' : 'Dados reais (Portal BASE)'}</span>
+          </button>
           <input ref={fileInputRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={handleImportFile} />
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -257,9 +320,19 @@ export default function App() {
           <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border ${dataMeta.source === 'demo' ? 'border-amber-500/40 text-amber-300 bg-amber-500/10' : 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'}`}>
             <Database className="w-3.5 h-3.5" />
             {dataMeta.source === 'demo'
-              ? 'Dados de demonstração (fictícios). Importe um ficheiro do Portal BASE para analisar contratos reais.'
-              : `${dataMeta.count.toLocaleString('pt-PT')} contratos importados${dataMeta.importedAt ? ` em ${new Date(dataMeta.importedAt).toLocaleString('pt-PT')}` : ''}`}
+              ? 'Dados de demonstração (fictícios). Clique em "Dados reais (Portal BASE)" para recolher contratos reais.'
+              : dataMeta.source === 'live' && dataMeta.sourceInfo
+                ? <>
+                    <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    {`Dados reais: ${dataMeta.count.toLocaleString('pt-PT')} ${(dataMeta.sourceInfo.procedure || 'contratos').toLowerCase()} publicados no `}
+                    <a href={dataMeta.sourceInfo.url} target="_blank" rel="noreferrer" className="underline">Portal BASE</a>
+                    {` de ${new Date(dataMeta.sourceInfo.periodFrom).toLocaleDateString('pt-PT')} a ${dataMeta.sourceInfo.periodTo ? new Date(dataMeta.sourceInfo.periodTo).toLocaleDateString('pt-PT') : 'hoje'} · recolhidos às ${new Date(dataMeta.sourceInfo.syncedAt).toLocaleString('pt-PT')}${dataMeta.sourceInfo.partial ? ' (recolha parcial)' : ''}`}
+                  </>
+                : `${dataMeta.count.toLocaleString('pt-PT')} contratos importados${dataMeta.importedAt ? ` em ${new Date(dataMeta.importedAt).toLocaleString('pt-PT')}` : ''}`}
           </span>
+          {syncState && syncState.phase !== 'idle' && (
+            <span className={syncState.phase === 'erro' ? 'text-rose-300' : 'text-indigo-200'}>{describeSync(syncState)}</span>
+          )}
           {dataMeta.source !== 'demo' && (
             <button onClick={handleResetDemo} className="text-slate-400 hover:text-slate-200 underline">Repor demonstração</button>
           )}

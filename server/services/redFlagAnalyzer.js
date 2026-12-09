@@ -12,11 +12,19 @@
 
 export const DEFAULT_RULES_CONFIG = {
   baseScore: 10,
-  // Limite do ajuste direto (regime geral do CCP) por tipo de contrato, em euros.
+  // Limite do ajuste direto (regime geral do CCP) por tipo de contrato, em euros,
+  // antes da revisão do CCP (DL n.º 177/2026).
   directAwardLimits: {
     empreitada: 30000,
     default: 20000
   },
+  // Limites após a revisão do CCP (DL n.º 177/2026, em vigor desde 2026-10-01):
+  // 75 000 € em bens, serviços e restantes contratos; 150 000 € em empreitadas.
+  directAwardLimits2026: {
+    empreitada: 150000,
+    default: 75000
+  },
+  ccp2026StartDate: '2026-10-01',
   // Faixa "imediatamente abaixo do limite": valor >= limite * nearLimitRatio e < limite.
   nearLimitRatio: 0.95,
   // Empresa constituída há poucos dias quando celebra o contrato.
@@ -41,9 +49,29 @@ export function isDirectAward(contract) {
   return String(contract.tipoProcedimento || '').toLowerCase().includes('ajuste');
 }
 
+/**
+ * Regime aplicável: 'ccp2026' se o portal indicar o DL 177/2026; 'anterior' se indicar
+ * outro diploma; sem essa informação, decide pela data de celebração (aproximação:
+ * procedimentos iniciados antes de 2026-10-01 seguem as regras antigas).
+ */
+export function regimeFor(contract, config = DEFAULT_RULES_CONFIG) {
+  const regime = String(contract.regime || '');
+  if (/177\/2026/.test(regime)) return 'ccp2026';
+  if (regime) return 'anterior';
+  const date = String(contract.dataCelebracao || '');
+  return date && date >= (config.ccp2026StartDate || '9999') ? 'ccp2026' : 'anterior';
+}
+
 export function directAwardLimitFor(contract, config = DEFAULT_RULES_CONFIG) {
   const type = String(contract.tipoContrato || contract.objecto || '').toLowerCase();
-  return type.includes('empreitada') ? config.directAwardLimits.empreitada : config.directAwardLimits.default;
+  const limits = regimeFor(contract, config) === 'ccp2026' && config.directAwardLimits2026
+    ? config.directAwardLimits2026
+    : config.directAwardLimits;
+  return type.includes('empreitada') ? limits.empreitada : limits.default;
+}
+
+function pairKeyOf(c) {
+  return c.pairKey || `${c.nifAdjudicante}_${c.nifAdjudicatario}`;
 }
 
 function yearOf(contract) {
@@ -65,6 +93,7 @@ function mergeConfig(overrides = {}) {
     ...DEFAULT_RULES_CONFIG,
     ...overrides,
     directAwardLimits: { ...DEFAULT_RULES_CONFIG.directAwardLimits, ...(overrides.directAwardLimits || {}) },
+    directAwardLimits2026: { ...DEFAULT_RULES_CONFIG.directAwardLimits2026, ...(overrides.directAwardLimits2026 || {}) },
     weights: { ...DEFAULT_RULES_CONFIG.weights, ...(overrides.weights || {}) },
     levels: { ...DEFAULT_RULES_CONFIG.levels, ...(overrides.levels || {}) }
   };
@@ -82,7 +111,7 @@ export function analyzeContractRedFlags(contracts, overrides = {}) {
   const directAwardsByPair = new Map();
   for (const c of contracts) {
     if (!isDirectAward(c)) continue;
-    const key = `${c.nifAdjudicante}_${c.nifAdjudicatario}`;
+    const key = pairKeyOf(c);
     if (!directAwardsByPair.has(key)) directAwardsByPair.set(key, []);
     directAwardsByPair.get(key).push(c);
   }
@@ -116,12 +145,12 @@ export function analyzeContractRedFlags(contracts, overrides = {}) {
           code: 'FRACIONAMENTO_LIMITE',
           severity: 'MEDIUM',
           title: 'Valor Próximo do Limite Legal de Ajuste Direto',
-          desc: `Contrato de ${formatEuro(value)}, a ${formatEuro(limit - value)} do limite de ${formatEuro(limit)} para ajuste direto.`
+          desc: `Contrato de ${formatEuro(value)}, a ${formatEuro(limit - value)} do limite de ${formatEuro(limit)} para ajuste direto (${regimeFor(c, config) === 'ccp2026' ? 'CCP revisto, DL 177/2026' : 'CCP antes da revisão de 2026'}).`
         });
       }
     }
 
-    const pairHistory = direct ? directAwardsByPair.get(`${c.nifAdjudicante}_${c.nifAdjudicatario}`) || [] : [];
+    const pairHistory = direct ? directAwardsByPair.get(pairKeyOf(c)) || [] : [];
 
     // Critério 3: vários ajustes diretos entre a mesma entidade e a mesma empresa.
     if (direct && pairHistory.length > 1) {

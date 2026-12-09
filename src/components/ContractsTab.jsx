@@ -34,10 +34,29 @@ export default function ContractsTab({ contracts = [] }) {
   const [selectedContract, setSelectedContract] = useState(null);
   const [aiState, setAiState] = useState({ contractId: null, loading: false, text: '', error: '' });
 
-  const openContract = (contract) => {
+  const [detailState, setDetailState] = useState({ loading: false, warning: '' });
+
+  const openContract = async (contract) => {
     setSelectedContract(contract);
     setAiState({ contractId: null, loading: false, text: '', error: '' });
+    setDetailState({ loading: false, warning: '' });
+    // Contratos do Portal BASE sem detalhe: pedir NIF, CPV, regime e fundamentação ao portal.
+    if (contract.baseId && !contract.detailed) {
+      setDetailState({ loading: true, warning: '' });
+      try {
+        const res = await fetch(`/api/contracts/${encodeURIComponent(contract.id)}`);
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+        setSelectedContract(prev => (prev && prev.id === contract.id ? body.contract : prev));
+        setDetailState({ loading: false, warning: body.warning || '' });
+      } catch (err) {
+        setDetailState({ loading: false, warning: `Não foi possível obter o detalhe do Portal BASE: ${err.message}` });
+      }
+    }
   };
+
+  const euro = v => `${Number(v || 0).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  const ptDate = d => (d ? new Date(d).toLocaleDateString('pt-PT') : '—');
 
   useEffect(() => {
     if (!selectedContract) return undefined;
@@ -253,6 +272,32 @@ export default function ContractsTab({ contracts = [] }) {
             </div>
 
             <div class="space-y-4 text-xs">
+              {/* Ficha do contrato (dados da fonte) */}
+              <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="font-bold text-white uppercase tracking-wider text-xs">Ficha do contrato</span>
+                  {selectedContract.url && (
+                    <a href={selectedContract.url} target="_blank" rel="noreferrer" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-[11px]">
+                      Ver no Portal BASE <ExternalLink class="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+                {detailState.loading && <p class="text-[11px] text-indigo-200 flex items-center gap-1.5"><RefreshCw class="w-3 h-3 animate-spin" /> A obter o detalhe no Portal BASE...</p>}
+                {detailState.warning && <p class="text-[11px] text-amber-300">{detailState.warning}</p>}
+                <dl class="grid grid-cols-3 gap-x-3 gap-y-1.5 text-[11px]">
+                  <dt class="text-gray-400">Entidade</dt><dd class="col-span-2 text-gray-100">{selectedContract.adjudicante}{/^\d{9}$/.test(selectedContract.nifAdjudicante || '') ? ` (NIF ${selectedContract.nifAdjudicante})` : ''}</dd>
+                  <dt class="text-gray-400">Empresa</dt><dd class="col-span-2 text-gray-100">{selectedContract.adjudicatario}{/^\d{9}$/.test(selectedContract.nifAdjudicatario || '') ? ` (NIF ${selectedContract.nifAdjudicatario})` : ''}</dd>
+                  <dt class="text-gray-400">Valor</dt><dd class="col-span-2 text-gray-100 font-semibold">{euro(selectedContract.valorEuro)}{selectedContract.precoBaseEuro ? ` · preço base ${euro(selectedContract.precoBaseEuro)}` : ''}</dd>
+                  <dt class="text-gray-400">Procedimento</dt><dd class="col-span-2 text-gray-100">{selectedContract.tipoProcedimento || '—'}{selectedContract.tipoContrato ? ` · ${selectedContract.tipoContrato}` : ''}</dd>
+                  <dt class="text-gray-400">Celebração</dt><dd class="col-span-2 text-gray-100">{ptDate(selectedContract.dataCelebracao)}{selectedContract.dataPublicacao ? ` · publicado ${ptDate(selectedContract.dataPublicacao)}` : ''}</dd>
+                  {selectedContract.cpv && (<><dt class="text-gray-400">CPV</dt><dd class="col-span-2 text-gray-100">{selectedContract.cpv}</dd></>)}
+                  {selectedContract.fundamentacao && (<><dt class="text-gray-400">Fundamentação</dt><dd class="col-span-2 text-gray-100">{selectedContract.fundamentacao}</dd></>)}
+                  {selectedContract.regime && (<><dt class="text-gray-400">Regime</dt><dd class="col-span-2 text-gray-100">{selectedContract.regime}</dd></>)}
+                  {selectedContract.concorrentes?.length > 0 && (<><dt class="text-gray-400">Concorrentes</dt><dd class="col-span-2 text-gray-100">{selectedContract.concorrentes.length} ({selectedContract.concorrentes.slice(0, 3).join('; ')})</dd></>)}
+                  {selectedContract.distrito && (<><dt class="text-gray-400">Local</dt><dd class="col-span-2 text-gray-100">{selectedContract.distrito}</dd></>)}
+                </dl>
+              </div>
+
               {/* Pontuação de Risco & Alertas */}
               <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3">
                 <div class="flex items-center justify-between">
