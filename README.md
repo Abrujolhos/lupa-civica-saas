@@ -45,7 +45,7 @@ The detailed, evidence-based status is in [STATUS.md](STATUS.md).
 
 | Code | What it checks | Default threshold |
 | --- | --- | --- |
-| `FRACIONAMENTO_LIMITE` | Direct award with a value just below the legal direct-award limit | ≥ 95% of €20,000 (goods/services) or €30,000 (public works) |
+| `FRACIONAMENTO_LIMITE` | Direct award with a value just below the legal direct-award limit | ≥ 95% of the limit: €75,000 (goods/services) or €150,000 (public works) under the revised CCP (DL 177/2026, from 2026-10-01); €20,000 / €30,000 before |
 | `RECORRENCIA_AJUSTES` | Several direct awards between the same buyer and the same supplier | > 1 in the loaded data |
 | `ACUMULADO_ACIMA_LIMITE` | Cumulative value of direct awards between the same pair (same CPV division when known), in the contract year and the two previous years, at or above the limit | ≥ limit |
 | `EMP_RECENTE` | Supplier incorporated shortly before signing (needs company registry data) | ≤ 60 days |

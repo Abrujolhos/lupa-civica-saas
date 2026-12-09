@@ -1,6 +1,17 @@
 # Changelog
 
-## [Unreleased] — 2026-12-01
+## [Unreleased] — 2026-12-09
+
+### Added
+- Recolha em tempo real do Portal BASE (`server/adapters/baseLiveClient.js`, `server/services/liveSync.js`): ajustes diretos publicados nos últimos N dias e detalhe (NIF, CPV, regime, fundamentação, concorrentes) dos contratos com indícios.
+- API: `POST /api/sync/base` (segundo plano; `?wait=1` espera), `GET /api/sync/status`, `GET /api/contracts/:id` (pede o detalhe ao portal quando falta). Ferramenta MCP `sync_portal_base`.
+- Interface: botão **Dados reais (Portal BASE)**, progresso da recolha, faixa com fonte, período e hora, ficha do contrato com ligação **Ver no Portal BASE**.
+
+### Changed
+- Limites do ajuste direto segundo o regime: CCP revisto pelo DL 177/2026 (75.000 € bens/serviços/outros, 150.000 € empreitadas) a partir de 2026-10-01; regras antigas para procedimentos anteriores (o regime indicado pelo portal prevalece sobre a data).
+- Recorrência e acumulado agrupam por par adjudicante/adjudicatário normalizado (`pairKey`) nos dados do portal.
+
+## 2026-12-01
 
 ### Added
 - Demonstração pública em https://lupa-civica-saas.vercel.app.

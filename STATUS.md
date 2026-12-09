@@ -1,11 +1,13 @@
 # Estado do projeto
 
-Fonte de verdade do estado real. Prevalece sobre roadmaps antigos. Última atualização: 2026-12-01.
+Fonte de verdade do estado real. Prevalece sobre roadmaps antigos. Última atualização: 2026-12-09.
 
 ## O que funciona (com evidência)
 
 | Funcionalidade | Evidência |
 | --- | --- |
+| Recolha em tempo real do Portal BASE (ajustes diretos dos últimos N dias + detalhe dos contratos com indícios), persistida | `test/liveSync.test.js` (9 testes, formato real das respostas recolhido a 2026-12-09); pedidos reais ao portal verificados no browser a 2026-12-09 |
+| Limites do ajuste direto do CCP revisto (DL 177/2026) por regime/data | `test/liveSync.test.js` |
 | Servidor arranca num clone limpo (`npm ci && npm run dev`) | Verificado em 2026-12-01; antes falhava por falta de `axios` |
 | Importação de ficheiros XLSX/CSV (dados.gov.pt e exportação base.gov.pt) pela UI e pela CLI | `test/baseOpenDataImporter.test.js`, `test/api.test.js`; importação pela UI verificada em Chrome headless |
 | 4 regras de red flags com limiares configuráveis | `test/redFlagAnalyzer.test.js` (11 testes) |
@@ -22,7 +24,7 @@ Fonte de verdade do estado real. Prevalece sobre roadmaps antigos. Última atual
 | Reportar problema/sugestão (templates de issues + link na UI) | `.github/ISSUE_TEMPLATE/` |
 | Página de apresentação `/sobre.html` | Verificada em Chrome headless |
 
-Total: 37 testes, todos a passar.
+Total: 46 testes, todos a passar.
 
 ## Conformidade com a checklist de produto Hey.AI
 
@@ -46,6 +48,10 @@ Detalhe em [docs/AUDIT-2026-12-01.md](docs/AUDIT-2026-12-01.md).
 | Demonstração pública (Vercel) | ✅ https://lupa-civica-saas.vercel.app (verificada 2026-12-01: `/api/health`, dashboard) |
 
 ## Limitações conhecidas
+
+- **Portal BASE lento ou instável**: a 2026-12-09 cada pedido demorou 3–8 s e houve períodos de mais de 40 s sem resposta. A recolha tem tempo limite, novas tentativas e guarda o que conseguir; o serviço usado é o da pesquisa pública do portal (não é uma API documentada), por isso pode mudar sem aviso.
+- **Histórico dos pares limitado ao período recolhido**: a recorrência e o acumulado só veem os contratos dos dias recolhidos. Para 3 anos completos, importar os ficheiros anuais do IMPIC (dados.gov.pt).
+- **Regime legal sem detalhe é estimado pela data de celebração** (antes/depois de 2026-10-01).
 
 - **Mapeamento de colunas não validado contra o ficheiro oficial completo.** Os aliases cobrem os nomes conhecidos das fontes, mas o teste usa amostras construídas. Primeira tarefa: importar um ficheiro anual real e ajustar `COLUMN_ALIASES` se necessário.
 - **`EMP_RECENTE` não dispara em dados reais**: os ficheiros do IMPIC não trazem a data de constituição das empresas.

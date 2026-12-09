@@ -2,6 +2,18 @@
 
 ## 1. Carregar dados
 
+### Dados reais em tempo real (recomendado)
+
+Clique em **Dados reais (Portal BASE)**. A app recolhe do Portal BASE (base.gov.pt) os ajustes diretos publicados nos últimos 7 dias e depois pede o detalhe (NIF, CPV, regime legal, fundamentação) dos contratos com indícios. A faixa no topo mostra o progresso e, no fim, a fonte, o período e a hora da recolha.
+
+- Demora alguns minutos: o portal responde em vários segundos por página, e a app limita os pedidos em paralelo para não o sobrecarregar.
+- A recolha fica guardada. Se o portal estiver lento ou em baixo, a app continua a mostrar a última recolha real e indica o motivo da falha.
+- Ao abrir um contrato sem detalhe, a app pede-o ao portal nesse momento. **Ver no Portal BASE** abre o registo original.
+- Pela API: `POST /api/sync/base` com `{ "days": 7, "maxContracts": 1000, "maxDetails": 120 }`; estado em `GET /api/sync/status`.
+- Recomendação para uma demonstração: fazer a recolha antes e usar o botão ao vivo só para atualizar.
+
+### Ficheiros de dados abertos
+
 Ao abrir a app pela primeira vez vê **dados de demonstração** (entidades fictícias), assinalados por uma faixa amarela no topo.
 
 Para analisar contratos reais, clique em **Importar dados** e escolha o ficheiro de contratos descarregado de dados.gov.pt ou exportado de base.gov.pt. A faixa passa a verde e mostra quantos contratos foram importados. **Repor demonstração** volta aos dados fictícios e apaga a importação.
