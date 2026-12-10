@@ -32,7 +32,7 @@ export default function App() {
   const [contracts, setContracts] = useState([]);
   const [analytics, setAnalytics] = useState({});
   const [graphData, setGraphData] = useState({ nodes: [], links: [] });
-  const [dataMeta, setDataMeta] = useState({ source: 'demo', count: 0 });
+  const [dataMeta, setDataMeta] = useState({ source: 'loading', count: 0 });
   const [loadError, setLoadError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [importStatus, setImportStatus] = useState('');
@@ -339,9 +339,11 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex-1 p-6 max-w-7xl w-full mx-auto">
         <div className="mb-4 flex flex-wrap items-center gap-3 text-xs">
-          <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border ${dataMeta.source === 'demo' ? 'border-amber-500/40 text-amber-300 bg-amber-500/10' : 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'}`}>
+          <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border ${dataMeta.source === 'demo' ? 'border-amber-500/40 text-amber-300 bg-amber-500/10' : dataMeta.source === 'loading' ? 'border-slate-600 text-slate-300 bg-slate-800/40' : 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'}`}>
             <Database className="w-3.5 h-3.5" />
-            {dataMeta.source === 'demo'
+            {dataMeta.source === 'loading'
+              ? t('A carregar os dados oficiais (cerca de 200 mil contratos)...')
+              : dataMeta.source === 'demo'
               ? t('Dados de demonstração (fictícios). Clique em "Atualizar dados oficiais" para carregar contratos reais.')
               : dataMeta.source === 'live' && dataMeta.sourceInfo
                 ? <>
@@ -358,7 +360,7 @@ export default function App() {
           {syncState && syncState.phase !== 'idle' && (
             <span className={syncState.phase === 'erro' ? 'text-rose-300' : 'text-indigo-200'}>{describeSync(syncState)}</span>
           )}
-          {dataMeta.source !== 'demo' && (
+          {dataMeta.source !== 'demo' && dataMeta.source !== 'loading' && (
             <button onClick={handleResetDemo} className="text-slate-400 hover:text-slate-200 underline">{t('Repor demonstração')}</button>
           )}
           {importStatus && <span className="text-slate-300">{importStatus}</span>}

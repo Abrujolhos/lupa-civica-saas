@@ -1,0 +1,18 @@
+# Mantém a demonstração pública "quente": a primeira abertura depois de um período
+# sem visitas demora ~20 s (carregar ~200 mil contratos). Um pedido a cada 10 minutos
+# durante o dia evita essa espera. Não altera dados.
+name: Manter demonstração ativa
+
+on:
+  schedule:
+    - cron: '*/10 7-22 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --max-time 90 https://lupa-civica-saas.vercel.app/api/health | head -c 300
