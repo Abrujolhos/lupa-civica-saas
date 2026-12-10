@@ -3,11 +3,15 @@
 ## [Unreleased] — 2026-12-09
 
 ### Added
+- **Dados reais oficiais por defeito**: snapshot semanal dos ficheiros do IMPIC em dados.gov.pt (ajustes diretos do ano atual e anterior, ~208 mil contratos), construído pelo GitHub Actions (`scripts/build-snapshot.js`, `.github/workflows/dados-semanais.yml`) e publicado no ramo `dados`. A app carrega-o no arranque (Vercel e local) e com o botão **Atualizar dados oficiais** (`POST /api/sync/oficial`). Cópia local em `data/snapshot.json.gz`.
+- Importador: formato real dos ficheiros do IMPIC (entidades `nifEntContrato=…|descEntContrato=…`, datas em série do Excel, CPV `cpvID=…`, regime, concorrentes, PME, região NUTS).
 - Recolha em tempo real do Portal BASE (`server/adapters/baseLiveClient.js`, `server/services/liveSync.js`): ajustes diretos publicados nos últimos N dias e detalhe (NIF, CPV, regime, fundamentação, concorrentes) dos contratos com indícios.
 - API: `POST /api/sync/base` (segundo plano; `?wait=1` espera), `GET /api/sync/status`, `GET /api/contracts/:id` (pede o detalhe ao portal quando falta). Ferramenta MCP `sync_portal_base`.
 - Interface: botão **Dados reais (Portal BASE)**, progresso da recolha, faixa com fonte, período e hora, ficha do contrato com ligação **Ver no Portal BASE**.
 
 ### Changed
+- Regra `ACUMULADO_ACIMA_LIMITE` calculada com listas ordenadas e somas acumuladas (208 mil contratos: 13 s → 5 s).
+- O botão principal passou a ser **Atualizar dados oficiais**; a recolha direta do Portal BASE fica só na API (o portal devolve respostas vazias a pedidos feitos a partir de servidores).
 - Limites do ajuste direto segundo o regime: CCP revisto pelo DL 177/2026 (75.000 € bens/serviços/outros, 150.000 € empreitadas) a partir de 2026-10-01; regras antigas para procedimentos anteriores (o regime indicado pelo portal prevalece sobre a data).
 - Recorrência e acumulado agrupam por par adjudicante/adjudicatário normalizado (`pairKey`) nos dados do portal.
 

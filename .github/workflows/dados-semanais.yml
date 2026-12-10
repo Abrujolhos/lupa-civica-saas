@@ -11,9 +11,6 @@ on:
       years:
         description: 'Anos (ex.: 2026,2025)'
         required: false
-  push:
-    branches: [feat/dados-reais-base-ao-vivo]
-    paths: [scripts/build-snapshot.js, server/adapters/**, .github/workflows/dados-semanais.yml]
 
 permissions:
   contents: write
