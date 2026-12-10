@@ -374,7 +374,7 @@ export default function App() {
 
         {isLoading && !loadError ? (
           <div className="flex items-center justify-center py-24 text-slate-400 text-sm gap-2">
-            <RefreshCw className="w-4 h-4 animate-spin" /> A carregar dados...
+            <RefreshCw className="w-4 h-4 animate-spin" /> {t('A carregar dados...')}
           </div>
         ) : (
           <>
