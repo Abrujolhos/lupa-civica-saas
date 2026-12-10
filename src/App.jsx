@@ -82,6 +82,10 @@ export default function App() {
 
   const describeSync = (st) => {
     if (!st) return '';
+    if (st.phase === 'a descarregar') return `A descarregar os dados oficiais (IMPIC / dados.gov.pt): ${((st.bytes || 0) / 1e6).toFixed(1)} MB...`;
+    if (st.phase === 'a ler') return 'A ler os contratos...';
+    if (st.phase === 'a analisar') return `A calcular os indicadores de risco em ${(st.contracts || 0).toLocaleString('pt-PT')} contratos...`;
+    if (st.phase === 'concluído' && st.result?.seconds !== undefined) return `Dados oficiais atualizados: ${st.result.contracts.toLocaleString('pt-PT')} contratos analisados em ${st.result.seconds} s.`;
     if (st.phase === 'lista') return `A recolher do Portal BASE: ${st.fetched || 0} contratos (página ${st.pagesDone || 0})...`;
     if (st.phase === 'detalhe') return `A obter detalhe dos contratos com indícios: ${st.detailsDone || 0}/${st.detailsPlanned || 0}...`;
     if (st.phase === 'a iniciar') return 'A ligar ao Portal BASE...';
@@ -93,9 +97,10 @@ export default function App() {
   const pollSync = useCallback(async () => {
     try {
       const body = await fetch('/api/sync/status').then(r => r.json());
-      setSyncState(body.status);
-      if (body.status?.running) {
-        if (body.status.phase === 'detalhe') loadData();
+      const st = body.official?.running || body.official?.phase !== 'idle' && !body.status?.running ? body.official : body.status;
+      setSyncState(st);
+      if (st?.running) {
+        if (st.phase === 'detalhe') loadData();
         syncTimer.current = setTimeout(pollSync, 2500);
       } else {
         syncTimer.current = null;
@@ -108,7 +113,7 @@ export default function App() {
 
   useEffect(() => {
     // Retomar o acompanhamento se uma recolha já estiver a correr (ex.: página recarregada).
-    fetch('/api/sync/status').then(r => r.json()).then(b => { if (b.status?.running) pollSync(); }).catch(() => {});
+    fetch('/api/sync/status').then(r => r.json()).then(b => { if (b.status?.running || b.official?.running) pollSync(); }).catch(() => {});
     return () => syncTimer.current && clearTimeout(syncTimer.current);
   }, [pollSync]);
 
@@ -121,6 +126,20 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ days })
       });
+      const body = await res.json();
+      setSyncState(body.status || { phase: 'erro', error: body.error || `HTTP ${res.status}` });
+      if (res.status === 202) pollSync();
+      else await loadData();
+    } catch (err) {
+      setSyncState({ phase: 'erro', error: err.message });
+    }
+  };
+
+  const handleSyncOfficial = async () => {
+    setImportStatus('');
+    setSyncState({ running: true, phase: 'a descarregar', bytes: 0 });
+    try {
+      const res = await fetch('/api/sync/oficial', { method: 'POST' });
       const body = await res.json();
       setSyncState(body.status || { phase: 'erro', error: body.error || `HTTP ${res.status}` });
       if (res.status === 202) pollSync();
@@ -274,13 +293,13 @@ export default function App() {
         {/* Right Action Menu */}
         <div className="flex items-center space-x-3">
           <button
-            onClick={() => handleSyncBase(7)}
+            onClick={handleSyncOfficial}
             disabled={Boolean(syncState?.running)}
             className="flex items-center space-x-2 bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-wait text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
-            title="Recolher em tempo real os ajustes diretos publicados no Portal BASE (base.gov.pt) nos últimos 7 dias"
+            title="Carregar a versão mais recente dos dados abertos oficiais de contratação pública (IMPIC / Portal BASE, via dados.gov.pt), atualizada todas as semanas"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncState?.running ? 'animate-spin' : ''}`} />
-            <span>{syncState?.running ? 'A recolher...' : 'Dados reais (Portal BASE)'}</span>
+            <span>{syncState?.running ? 'A atualizar...' : 'Atualizar dados oficiais'}</span>
           </button>
           <input ref={fileInputRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={handleImportFile} />
           <button
@@ -320,13 +339,16 @@ export default function App() {
           <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border ${dataMeta.source === 'demo' ? 'border-amber-500/40 text-amber-300 bg-amber-500/10' : 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'}`}>
             <Database className="w-3.5 h-3.5" />
             {dataMeta.source === 'demo'
-              ? 'Dados de demonstração (fictícios). Clique em "Dados reais (Portal BASE)" para recolher contratos reais.'
+              ? 'Dados de demonstração (fictícios). Clique em "Atualizar dados oficiais" para carregar contratos reais.'
               : dataMeta.source === 'live' && dataMeta.sourceInfo
                 ? <>
                     <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     {`Dados reais: ${dataMeta.count.toLocaleString('pt-PT')} ${(dataMeta.sourceInfo.procedure || 'contratos').toLowerCase()} publicados no `}
                     <a href={dataMeta.sourceInfo.url} target="_blank" rel="noreferrer" className="underline">Portal BASE</a>
-                    {` de ${new Date(dataMeta.sourceInfo.periodFrom).toLocaleDateString('pt-PT')} a ${dataMeta.sourceInfo.periodTo ? new Date(dataMeta.sourceInfo.periodTo).toLocaleDateString('pt-PT') : 'hoje'} · recolhidos às ${new Date(dataMeta.sourceInfo.syncedAt).toLocaleString('pt-PT')}${dataMeta.sourceInfo.partial ? ' (recolha parcial)' : ''}`}
+                    {` de ${new Date(dataMeta.sourceInfo.periodFrom).toLocaleDateString('pt-PT')} a ${dataMeta.sourceInfo.periodTo ? new Date(dataMeta.sourceInfo.periodTo).toLocaleDateString('pt-PT') : 'hoje'}`}
+                    {dataMeta.sourceInfo.kind === 'snapshot'
+                      ? ` · dados abertos oficiais (IMPIC, dados.gov.pt), processados a ${new Date(dataMeta.sourceInfo.generatedAt || dataMeta.sourceInfo.syncedAt).toLocaleString('pt-PT')} · atualização semanal`
+                      : ` · recolhidos às ${new Date(dataMeta.sourceInfo.syncedAt).toLocaleString('pt-PT')}${dataMeta.sourceInfo.partial ? ' (recolha parcial)' : ''}`}
                   </>
                 : `${dataMeta.count.toLocaleString('pt-PT')} contratos importados${dataMeta.importedAt ? ` em ${new Date(dataMeta.importedAt).toLocaleString('pt-PT')}` : ''}`}
           </span>

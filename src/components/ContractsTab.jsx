@@ -293,7 +293,11 @@ export default function ContractsTab({ contracts = [] }) {
                   {selectedContract.cpv && (<><dt class="text-gray-400">CPV</dt><dd class="col-span-2 text-gray-100">{selectedContract.cpv}</dd></>)}
                   {selectedContract.fundamentacao && (<><dt class="text-gray-400">Fundamentação</dt><dd class="col-span-2 text-gray-100">{selectedContract.fundamentacao}</dd></>)}
                   {selectedContract.regime && (<><dt class="text-gray-400">Regime</dt><dd class="col-span-2 text-gray-100">{selectedContract.regime}</dd></>)}
-                  {selectedContract.concorrentes?.length > 0 && (<><dt class="text-gray-400">Concorrentes</dt><dd class="col-span-2 text-gray-100">{selectedContract.concorrentes.length} ({selectedContract.concorrentes.slice(0, 3).join('; ')})</dd></>)}
+                  {Array.isArray(selectedContract.concorrentes) && selectedContract.concorrentes.length > 0 && (<><dt class="text-gray-400">Concorrentes</dt><dd class="col-span-2 text-gray-100">{selectedContract.concorrentes.length} ({selectedContract.concorrentes.slice(0, 3).join('; ')})</dd></>)}
+                  {typeof selectedContract.concorrentes === 'number' && (<><dt class="text-gray-400">Concorrentes</dt><dd class="col-span-2 text-gray-100">{selectedContract.concorrentes}</dd></>)}
+                  {selectedContract.tipoEntidade && (<><dt class="text-gray-400">Tipo de entidade</dt><dd class="col-span-2 text-gray-100">{selectedContract.tipoEntidade}</dd></>)}
+                  {selectedContract.pme !== undefined && (<><dt class="text-gray-400">PME</dt><dd class="col-span-2 text-gray-100">{selectedContract.pme ? 'Sim' : 'Não'}</dd></>)}
+                  {selectedContract.pecas && /^https?:/.test(selectedContract.pecas) && (<><dt class="text-gray-400">Peças</dt><dd class="col-span-2"><a href={selectedContract.pecas} target="_blank" rel="noreferrer" class="text-indigo-300 underline">Peças do procedimento</a></dd></>)}
                   {selectedContract.distrito && (<><dt class="text-gray-400">Local</dt><dd class="col-span-2 text-gray-100">{selectedContract.distrito}</dd></>)}
                 </dl>
               </div>

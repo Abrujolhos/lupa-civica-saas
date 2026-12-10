@@ -19,6 +19,7 @@ export function createContractStore({ dataFile } = {}) {
   let importedAt = null;
   let sourceInfo = null;
   let analyzedCache = null;
+  let sortedCache = null;
 
   function setContracts(list, meta) {
     contracts = list;
@@ -26,6 +27,7 @@ export function createContractStore({ dataFile } = {}) {
     importedAt = meta.importedAt || null;
     sourceInfo = meta.sourceInfo || null;
     analyzedCache = null;
+    sortedCache = null;
   }
 
   function loadFromDisk() {
@@ -57,6 +59,12 @@ export function createContractStore({ dataFile } = {}) {
       if (!analyzedCache) analyzedCache = analyzeContractRedFlags(contracts);
       return analyzedCache;
     },
+    /** Contratos analisados, do maior para o menor risco (em cache). */
+    getSortedByRisk() {
+      const analyzed = this.getAnalyzed();
+      if (!sortedCache) sortedCache = [...analyzed].sort((a, b) => b.riskScore - a.riskScore || (b.valorEuro || 0) - (a.valorEuro || 0));
+      return sortedCache;
+    },
     getMeta: () => ({ source, importedAt, count: contracts.length, ...(sourceInfo ? { sourceInfo } : {}) }),
     getById: id => contracts.find(c => String(c.id) === String(id)) || null,
     getAnalyzedById(id) {
@@ -86,6 +94,7 @@ export function createContractStore({ dataFile } = {}) {
       });
       if (changed) {
         analyzedCache = null;
+    sortedCache = null;
         persist();
       }
       return changed;

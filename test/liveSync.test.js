@@ -157,3 +157,30 @@ test('API: sincronizar (wait=1), estado e detalhe do contrato', async () => {
     server.close();
   }
 });
+
+test('snapshot oficial: descarrega, carrega e mostra a fonte', async () => {
+  const zlib = await import('zlib');
+  const { createSnapshotSync } = await import('../server/services/snapshotSync.js');
+  const payload = {
+    meta: { label: 'Dados abertos oficiais', url: 'https://dados.gov.pt/x', generatedAt: '2026-12-07T05:30:00Z', periodFrom: '2025-01-02', periodTo: '2026-12-05' },
+    contracts: [
+      { id: '1', objecto: 'Serviços', tipoProcedimento: 'Ajuste Direto Regime Geral', adjudicante: 'Município A', nifAdjudicante: '500000001', adjudicatario: 'Empresa B', nifAdjudicatario: '509000001', valorEuro: 19900, dataCelebracao: '2025-05-01' },
+      { id: '2', objecto: 'Serviços', tipoProcedimento: 'Ajuste Direto Regime Geral', adjudicante: 'Município A', nifAdjudicante: '500000001', adjudicatario: 'Empresa B', nifAdjudicatario: '509000001', valorEuro: 19800, dataCelebracao: '2025-06-01' }
+    ]
+  };
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(payload)));
+  const store = createContractStore({ dataFile: tmpFile() });
+  const sync = createSnapshotSync({ store, url: 'https://exemplo/x.gz', fetchImpl: async () => new Response(gz) });
+  const status = await sync.runAndWait();
+  assert.equal(status.phase, 'concluído');
+  assert.equal(store.getMeta().source, 'live');
+  assert.equal(store.getMeta().sourceInfo.kind, 'snapshot');
+  assert.equal(store.getMeta().sourceInfo.periodTo, '2026-12-05');
+  assert.ok(store.getSortedByRisk()[0].flags.some(f => f.code === 'ACUMULADO_ACIMA_LIMITE'));
+
+  const failing = createSnapshotSync({ store, url: 'x', fetchImpl: async () => new Response('no', { status: 404 }) });
+  const bad = await failing.runAndWait();
+  assert.equal(bad.phase, 'erro');
+  assert.match(bad.error, /HTTP 404.*mantidos/);
+  assert.equal(store.getMeta().count, 2, 'os dados anteriores ficam');
+});

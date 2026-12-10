@@ -27,7 +27,12 @@ export const COLUMN_ALIASES = {
   dataPublicacao: ['datapublicacao', 'datadepublicacao'],
   cpv: ['cpv', 'cpvs', 'codigocpv'],
   localExecucao: ['localexecucao', 'localdeexecucao', 'local'],
-  fundamentacao: ['fundamentacao', 'fundamentacaoajustedireto', 'fundamentajustedireto']
+  fundamentacao: ['fundamentacao', 'fundamentacaoajustedireto'],
+  fundamentacaoAjusteDireto: ['fundamentajustedireto'],
+  regime: ['regime'],
+  concorrentes: ['concorrentes'],
+  precoBase: ['precobaseprocedimento'],
+  pecas: ['linkpecasproc']
 };
 
 export const REQUIRED_FIELDS = ['adjudicante', 'adjudicatario', 'valorEuro', 'tipoProcedimento', 'dataCelebracao'];
@@ -70,6 +75,12 @@ export function parseEuro(raw) {
 export function parseDate(raw) {
   if (!raw) return null;
   if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw.toISOString().slice(0, 10);
+  // Data em número de série do Excel (dias desde 1899-12-30), como nos ficheiros do IMPIC.
+  if (typeof raw === 'number' || /^\d{5}(\.\d+)?$/.test(String(raw).trim())) {
+    const serial = Number(raw);
+    if (serial > 20000 && serial < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000).toISOString().slice(0, 10);
+    return null;
+  }
   const s = String(raw).trim();
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
@@ -84,6 +95,24 @@ export function parseDate(raw) {
  * nif/name e todas em `all`.
  */
 export function parseEntity(raw) {
+  // Formato dos ficheiros do IMPIC: "nifEntContrato=503933813|descEntContrato=Nome|NUTsDesc=..."
+  // (várias entidades: um bloco destes por entidade).
+  if (/descEntContrato=/.test(String(raw ?? ''))) {
+    const blocks = String(raw).split(/(?=nifEntContrato=)/).map(b => b.trim()).filter(Boolean);
+    const all = blocks.map(block => {
+      const fields = Object.fromEntries(block.split('|').map(kv => {
+        const i = kv.indexOf('=');
+        return i > 0 ? [kv.slice(0, i).trim(), kv.slice(i + 1).trim().replace(/[;,]$/, '')] : [kv.trim(), ''];
+      }));
+      const nif = /^\d{9}$/.test(fields.nifEntContrato || '') ? fields.nifEntContrato : null;
+      return {
+        nif, name: fields.descEntContrato || '', country: fields.codPaisEntContrato || null,
+        region: fields.NUTsDesc || null, type: fields.tipoEntidade || null,
+        sme: fields.adjudicatarioPME ? fields.adjudicatarioPME === 'Sim' : null
+      };
+    }).filter(e => e.name);
+    return { ...(all[0] || { nif: null, name: '' }), all };
+  }
   const parts = String(raw ?? '').split(/\s*[|;]\s*|\n/).map(p => p.trim()).filter(Boolean);
   const all = parts.map(part => {
     const m = part.match(/^(\d{9})\s*[-–]\s*(.+)$/) || part.match(/^(.+?)\s*\((\d{9})\)$/);
@@ -165,11 +194,33 @@ export function rowToContract(row, columns, i, source = 'import') {
     valorEuro,
     dataCelebracao,
     dataPublicacao: parseDate(get('dataPublicacao')),
-    cpv: String(get('cpv') || '').trim(),
-    distrito: String(get('localExecucao') || '').trim(),
-    fundamentacao: String(get('fundamentacao') || '').trim(),
+    cpv: parseCpv(get('cpv')),
+    distrito: String(adjudicante.region || get('localExecucao') || '').trim(),
+    fundamentacao: [get('fundamentacao'), get('fundamentacaoAjusteDireto')].map(v => String(v || '').trim()).filter(Boolean).join(' · '),
+    regime: String(get('regime') || '').trim(),
+    tipoEntidade: adjudicante.type || '',
+    pme: adjudicatario.sme ?? undefined,
+    concorrentes: countEntities(get('concorrentes')),
+    precoBaseEuro: get('precoBase') ? parseEuro(get('precoBase')) : undefined,
+    pecas: String(get('pecas') || '').trim(),
     source
   };
+}
+
+function countEntities(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return undefined;
+  const n = (s.match(/nifEntContrato=/g) || []).length;
+  return n || s.split(/\s*[|;]\s*/).filter(Boolean).length;
+}
+
+/** "cpvID=48800000-6|cpvdescricao=Sistemas...|cpvValor=..." -> "48800000-6 - Sistemas..." */
+export function parseCpv(raw) {
+  const s = String(raw ?? '').trim();
+  if (!/cpvID=/.test(s)) return s;
+  const id = (s.match(/cpvID=([^|]+)/) || [])[1] || '';
+  const desc = (s.match(/cpvdescricao=([^|]+)/) || [])[1] || '';
+  return [id.trim(), desc.trim()].filter(Boolean).join(' - ');
 }
 
 export function rowsToContracts(rows, { source = 'import' } = {}) {

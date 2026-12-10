@@ -11,6 +11,7 @@ import { dossier } from './content/dossier.js';
 import { createSettingsStore } from './services/settingsStore.js';
 import { rateLimit } from './middleware/rateLimit.js';
 import { createLiveSync, SYNC_DEFAULTS } from './services/liveSync.js';
+import { createSnapshotSync } from './services/snapshotSync.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -33,6 +34,8 @@ export function createApp({
   settings = createSettingsStore(),
   serveFrontend = true,
   liveSync = createLiveSync({ store }),
+  snapshotSync = createSnapshotSync({ store }),
+  ready = null,
   demoMode = process.env.DEMO_MODE === '1',
   limits = { general: Number(process.env.RATE_LIMIT_PER_MIN || 300), heavy: Number(process.env.RATE_LIMIT_HEAVY_PER_MIN || 20) }
 }) {
@@ -44,6 +47,8 @@ export function createApp({
   app.use(cors());
   app.use(express.json({ limit: '1mb' }));
   app.use('/api', rateLimit({ max: limits.general }));
+  // Na Vercel, o primeiro pedido espera pelo carregamento inicial dos dados reais.
+  if (ready) app.use('/api', (req, res, next) => { ready.then(() => next(), () => next()); });
 
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, demoMode, data: store.getMeta() });
@@ -53,21 +58,21 @@ export function createApp({
   app.get('/api/contracts', (req, res) => {
     const limit = Math.min(Number(req.query.limit) || DEFAULT_LIST_LIMIT, 5000);
     const q = String(req.query.q || '').toLowerCase();
-    let list = store.getAnalyzed();
+    let list = store.getSortedByRisk ? store.getSortedByRisk() : store.getAnalyzed();
     if (req.query.risk) list = list.filter(c => c.riskLevel === req.query.risk);
     if (q) {
       list = list.filter(c =>
         [c.adjudicante, c.adjudicatario, c.objecto, c.nifAdjudicante, c.nifAdjudicatario]
           .some(v => String(v || '').toLowerCase().includes(q)));
     }
-    const sorted = [...list].sort(byRiskDesc);
+    const sorted = store.getSortedByRisk ? list : [...list].sort(byRiskDesc);
     res.json({ total: sorted.length, count: Math.min(limit, sorted.length), contracts: sorted.slice(0, limit), data: store.getMeta() });
   });
 
   // Grafo entidade -> empresa. Com muitos dados, mostra os contratos de maior risco. ?limit=
   app.get('/api/graph', (req, res) => {
     const limit = Math.min(Number(req.query.limit) || DEFAULT_GRAPH_LIMIT, 3000);
-    const top = [...store.getAnalyzed()].sort(byRiskDesc).slice(0, limit);
+    const top = (store.getSortedByRisk ? store.getSortedByRisk() : [...store.getAnalyzed()].sort(byRiskDesc)).slice(0, limit);
     res.json({ ...buildGraphFromContracts(top), contractsIncluded: top.length, totalContracts: store.getMeta().count });
   });
 
@@ -147,8 +152,17 @@ export function createApp({
     res.status(202).json({ status: liveSync.start(options), data: store.getMeta() });
   });
 
+  // Atualizar com o snapshot semanal dos dados oficiais (IMPIC / dados.gov.pt).
+  app.post('/api/sync/oficial', heavyLimit, async (req, res) => {
+    if (demoMode || req.query.wait === '1') {
+      const status = await snapshotSync.runAndWait();
+      return res.status(status.error ? 502 : 200).json({ status, data: store.getMeta() });
+    }
+    res.status(202).json({ status: snapshotSync.start(), data: store.getMeta() });
+  });
+
   app.get('/api/sync/status', (req, res) => {
-    res.json({ status: liveSync.getStatus(), data: store.getMeta() });
+    res.json({ status: liveSync.getStatus(), official: snapshotSync.getStatus(), data: store.getMeta() });
   });
 
   // Detalhe de um contrato. Para contratos do Portal BASE ainda sem detalhe, pede-o ao portal.
