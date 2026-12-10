@@ -1,0 +1,54 @@
+# Atualização semanal dos dados reais: descarrega os contratos oficiais do IMPIC
+# (dados.gov.pt), constrói o snapshot e publica-o no ramo "dados".
+# A app (Vercel e local) lê o snapshot desse ramo.
+name: Dados semanais (IMPIC / dados.gov.pt)
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'   # segundas-feiras, 05:17 UTC
+  workflow_dispatch:
+    inputs:
+      years:
+        description: 'Anos (ex.: 2026,2025)'
+        required: false
+  push:
+    branches: [feat/dados-reais-base-ao-vivo]
+    paths: [scripts/build-snapshot.js, .github/workflows/dados-semanais.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dados-semanais
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Construir snapshot
+        env:
+          SNAPSHOT_YEARS: ${{ github.event.inputs.years }}
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: node scripts/build-snapshot.js
+      - name: Publicar no ramo "dados"
+        run: |
+          cd snapshot
+          git init -q -b dados
+          git config user.name "lupa-civica-bot"
+          git config user.email "actions@users.noreply.github.com"
+          cat > README.md <<'MD'
+          Snapshot semanal gerado automaticamente por .github/workflows/dados-semanais.yml
+          a partir dos dados abertos do IMPIC / Portal BASE (dados.gov.pt). Não editar.
+          MD
+          git add -A
+          git commit -q -m "Snapshot $(date -u +%Y-%m-%d)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dados
+          cat meta.json | head -40

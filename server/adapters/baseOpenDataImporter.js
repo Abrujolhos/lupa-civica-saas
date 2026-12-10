@@ -144,6 +144,34 @@ async function readXlsx(buffer) {
   return rows;
 }
 
+/** Uma linha (valores pela ordem dos cabeçalhos) -> contrato normalizado, ou null se inválida. */
+export function rowToContract(row, columns, i, source = 'import') {
+  const get = field => (field in columns.map ? row[columns.map[field]] : undefined);
+  const adjudicante = parseEntity(get('adjudicante'));
+  const adjudicatario = parseEntity(get('adjudicatario'));
+  const dataCelebracao = parseDate(get('dataCelebracao'));
+  const valorEuro = parseEuro(get('valorEuro'));
+  if (!adjudicante.name || !adjudicatario.name || !dataCelebracao) return null;
+  return {
+    id: String(get('id') || `${source}-${i + 1}`),
+    objecto: String(get('objecto') || '').trim(),
+    tipoContrato: String(get('tipoContrato') || '').trim(),
+    tipoProcedimento: String(get('tipoProcedimento') || '').trim(),
+    adjudicante: adjudicante.name,
+    nifAdjudicante: String(get('nifAdjudicante') || adjudicante.nif || adjudicante.name),
+    adjudicatario: adjudicatario.name,
+    nifAdjudicatario: String(get('nifAdjudicatario') || adjudicatario.nif || adjudicatario.name),
+    adjudicatarios: adjudicatario.all,
+    valorEuro,
+    dataCelebracao,
+    dataPublicacao: parseDate(get('dataPublicacao')),
+    cpv: String(get('cpv') || '').trim(),
+    distrito: String(get('localExecucao') || '').trim(),
+    fundamentacao: String(get('fundamentacao') || '').trim(),
+    source
+  };
+}
+
 export function rowsToContracts(rows, { source = 'import' } = {}) {
   if (rows.length === 0) {
     return { contracts: [], skipped: 0, columns: { map: {}, missingRequired: REQUIRED_FIELDS, unmapped: [] } };
@@ -152,35 +180,11 @@ export function rowsToContracts(rows, { source = 'import' } = {}) {
   const columns = buildColumnMap(headers);
   if (columns.missingRequired.length) return { contracts: [], skipped: data.length, columns };
 
-  const get = (row, field) => (field in columns.map ? row[columns.map[field]] : undefined);
   const contracts = [];
   let skipped = 0;
-
   data.forEach((row, i) => {
-    const adjudicante = parseEntity(get(row, 'adjudicante'));
-    const adjudicatario = parseEntity(get(row, 'adjudicatario'));
-    const dataCelebracao = parseDate(get(row, 'dataCelebracao'));
-    const valorEuro = parseEuro(get(row, 'valorEuro'));
-    if (!adjudicante.name || !adjudicatario.name || !dataCelebracao) { skipped++; return; }
-
-    contracts.push({
-      id: String(get(row, 'id') || `${source}-${i + 1}`),
-      objecto: String(get(row, 'objecto') || '').trim(),
-      tipoContrato: String(get(row, 'tipoContrato') || '').trim(),
-      tipoProcedimento: String(get(row, 'tipoProcedimento') || '').trim(),
-      adjudicante: adjudicante.name,
-      nifAdjudicante: String(get(row, 'nifAdjudicante') || adjudicante.nif || adjudicante.name),
-      adjudicatario: adjudicatario.name,
-      nifAdjudicatario: String(get(row, 'nifAdjudicatario') || adjudicatario.nif || adjudicatario.name),
-      adjudicatarios: adjudicatario.all,
-      valorEuro,
-      dataCelebracao,
-      dataPublicacao: parseDate(get(row, 'dataPublicacao')),
-      cpv: String(get(row, 'cpv') || '').trim(),
-      distrito: String(get(row, 'localExecucao') || '').trim(),
-      fundamentacao: String(get(row, 'fundamentacao') || '').trim(),
-      source
-    });
+    const c = rowToContract(row, columns, i, source);
+    if (c) contracts.push(c); else skipped++;
   });
 
   return { contracts, skipped, columns };
