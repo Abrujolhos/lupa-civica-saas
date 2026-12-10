@@ -3,6 +3,7 @@
 ## [Unreleased] — 2026-12-09
 
 ### Added
+- Resumo pré-calculado no snapshot semanal (`summary.json.gz`: indicadores dos ~208 mil contratos + 3000 de maior risco já analisados). A demonstração pública arranca em menos de 1 s em vez de ~20 s. Workflow `manter-ativo` (pedido a cada 10 min durante o dia).
 - **Interface em português e inglês**: botão PT | EN no topo (escolha guardada no browser; também `?lang=en` no endereço). Alertas com `titleEn`/`descEn`, análise com IA e heurística em inglês (`lang` em `POST /api/ai/analyze-contract`), dossiê em inglês (`GET /api/dossier?lang=en`), página `/about.html`.
 - **Dados reais oficiais por defeito**: snapshot semanal dos ficheiros do IMPIC em dados.gov.pt (ajustes diretos do ano atual e anterior, ~208 mil contratos), construído pelo GitHub Actions (`scripts/build-snapshot.js`, `.github/workflows/dados-semanais.yml`) e publicado no ramo `dados`. A app carrega-o no arranque (Vercel e local) e com o botão **Atualizar dados oficiais** (`POST /api/sync/oficial`). Cópia local em `data/snapshot.json.gz`.
 - Importador: formato real dos ficheiros do IMPIC (entidades `nifEntContrato=…|descEntContrato=…`, datas em série do Excel, CPV `cpvID=…`, regime, concorrentes, PME, região NUTS).

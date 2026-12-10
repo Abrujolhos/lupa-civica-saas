@@ -14,13 +14,17 @@ const gunzip = promisify(zlib.gunzip);
 
 export const DEFAULT_SNAPSHOT_URL = process.env.SNAPSHOT_URL
   || 'https://raw.githubusercontent.com/Abrujolhos/lupa-civica-saas/dados/contracts.json.gz';
+export const DEFAULT_SUMMARY_URL = process.env.SNAPSHOT_SUMMARY_URL
+  || 'https://raw.githubusercontent.com/Abrujolhos/lupa-civica-saas/dados/summary.json.gz';
 
 /**
  * cacheFile: cópia local do snapshot comprimido. No arranque, a app lê-a em vez de
  * descarregar de novo (e funciona sem internet). Não se grava o JSON completo
  * (centenas de MB) em data/contracts.json.
  */
-export function createSnapshotSync({ store, url = DEFAULT_SNAPSHOT_URL, fetchImpl = globalThis.fetch, timeoutMs = 120000, cacheFile = null } = {}) {
+export function createSnapshotSync({ store, url, fetchImpl = globalThis.fetch, timeoutMs = 120000, cacheFile = null, summary = false } = {}) {
+  // summary: carrega o resumo pré-calculado (contratos de maior risco + indicadores de todos).
+  url = url || (summary ? DEFAULT_SUMMARY_URL : DEFAULT_SNAPSHOT_URL);
   let state = { running: false, phase: 'idle' };
   let current = null;
   const set = patch => { state = { ...state, ...patch }; };
@@ -65,8 +69,22 @@ export function createSnapshotSync({ store, url = DEFAULT_SNAPSHOT_URL, fetchImp
   async function apply(buffer, t0, fromCache = false) {
       set({ phase: 'a ler' });
       const json = JSON.parse((await gunzip(buffer)).toString('utf8'));
-      if (!Array.isArray(json.contracts) || !json.contracts.length) throw new Error('Snapshot sem contratos');
+      if (!summary && (!Array.isArray(json.contracts) || !json.contracts.length)) throw new Error('Snapshot sem contratos');
       const meta = json.meta || {};
+      if (summary) {
+        if (!Array.isArray(json.top) || !json.analytics) throw new Error('Resumo sem contratos');
+        store.setPrecomputed(json.top, json.analytics, {
+          kind: 'snapshot', summary: true,
+          label: meta.label, url: meta.url, procedure: meta.procedure || 'Ajustes diretos',
+          syncedAt: new Date().toISOString(), generatedAt: meta.generatedAt || null,
+          periodFrom: meta.periodFrom || null, periodTo: meta.periodTo || null, resources: meta.resources || []
+        });
+        set({
+          running: false, phase: 'concluído', finishedAt: new Date().toISOString(), contracts: json.analytics.totalContracts,
+          result: { contracts: json.analytics.totalContracts, seconds: Math.round((Date.now() - t0) / 100) / 10, generatedAt: meta.generatedAt, periodTo: meta.periodTo, fromCache, precomputed: true }
+        });
+        return;
+      }
 
       set({ phase: 'a analisar', contracts: json.contracts.length });
       store.setLiveContracts(json.contracts, {

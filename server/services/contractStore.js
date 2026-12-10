@@ -20,8 +20,10 @@ export function createContractStore({ dataFile } = {}) {
   let sourceInfo = null;
   let analyzedCache = null;
   let sortedCache = null;
+  let precomputedAnalytics = null;
 
   function setContracts(list, meta) {
+    precomputedAnalytics = null;
     contracts = list;
     source = meta.source;
     importedAt = meta.importedAt || null;
@@ -65,7 +67,27 @@ export function createContractStore({ dataFile } = {}) {
       if (!sortedCache) sortedCache = [...analyzed].sort((a, b) => b.riskScore - a.riskScore || (b.valorEuro || 0) - (a.valorEuro || 0));
       return sortedCache;
     },
-    getMeta: () => ({ source, importedAt, count: contracts.length, ...(sourceInfo ? { sourceInfo } : {}) }),
+    getMeta: () => ({
+      source, importedAt,
+      count: precomputedAnalytics ? precomputedAnalytics.totalContracts : contracts.length,
+      ...(precomputedAnalytics ? { loadedContracts: contracts.length, summary: true } : {}),
+      ...(sourceInfo ? { sourceInfo } : {})
+    }),
+    getPrecomputedAnalytics: () => precomputedAnalytics,
+
+    /**
+     * Resumo pré-calculado pelo snapshot semanal: os contratos de maior risco já
+     * analisados (por ordem) e os indicadores de todos os contratos. Usado na
+     * demonstração pública para arrancar em segundos.
+     */
+    setPrecomputed(topAnalyzed, analytics, info) {
+      setContracts(topAnalyzed, { source: 'live', importedAt: new Date().toISOString(), sourceInfo: info });
+      analyzedCache = topAnalyzed;
+      sortedCache = topAnalyzed;
+      precomputedAnalytics = analytics;
+      if (dataFile && fs.existsSync(dataFile)) fs.rmSync(dataFile);
+      return this.getMeta();
+    },
     getById: id => contracts.find(c => String(c.id) === String(id)) || null,
     getAnalyzedById(id) {
       return this.getAnalyzed().find(c => String(c.id) === String(id)) || null;

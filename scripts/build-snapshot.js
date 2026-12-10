@@ -25,7 +25,8 @@ import { pipeline } from 'stream/promises';
 import ExcelJS from 'exceljs';
 import { buildColumnMap, rowToContract } from '../server/adapters/baseOpenDataImporter.js';
 import { contractUrl } from '../server/adapters/baseLiveClient.js';
-import { isDirectAward } from '../server/services/redFlagAnalyzer.js';
+import { isDirectAward, analyzeContractRedFlags } from '../server/services/redFlagAnalyzer.js';
+import { computeDataAnalytics } from '../server/services/analytics.js';
 
 export const DATASET_ID = '66d72d488ca4b7cb2de28712'; // "Contratos Públicos - Portal Base - IMPIC - Contratos de 2012 a ..."
 const API = 'https://dados.gov.pt/api/1/datasets';
@@ -36,6 +37,9 @@ const YEARS = (process.env.SNAPSHOT_YEARS || `${thisYear},${thisYear - 1}`).spli
 const PROCEDURE = process.env.SNAPSHOT_PROCEDURE || 'ajuste';
 const OUT = process.env.SNAPSHOT_OUT || path.join(process.cwd(), 'snapshot');
 const MAX_ROWS = Number(process.env.SNAPSHOT_MAX_ROWS || 0);
+const TOP_N = Number(process.env.SNAPSHOT_TOP || 3000);
+// Para testes: reconstruir só o resumo a partir de um contracts.json.gz já existente.
+const FROM_FILE = process.env.SNAPSHOT_FROM_FILE || '';
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -129,8 +133,24 @@ function compact(c) {
   return out;
 }
 
+/** Resumo para a demonstração pública: indicadores de todos e os TOP_N contratos de maior risco. */
+function writeSummary(meta, contracts) {
+  const analyzed = analyzeContractRedFlags(contracts)
+    .sort((a, b) => b.riskScore - a.riskScore || (b.valorEuro || 0) - (a.valorEuro || 0));
+  const analytics = computeDataAnalytics(analyzed);
+  const top = analyzed.slice(0, TOP_N);
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ meta: { ...meta, top: top.length }, analytics, top })), { level: 9 });
+  fs.writeFileSync(path.join(OUT, 'summary.json.gz'), gz);
+  log(`Resumo: ${top.length} contratos de maior risco, ${Math.round(gz.length / 1e3)} KB; ${analytics.highRiskCount} risco elevado, ${analytics.mediumRiskCount} médio`);
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
+  if (FROM_FILE) {
+    const { meta, contracts } = JSON.parse(zlib.gunzipSync(fs.readFileSync(FROM_FILE)).toString('utf8'));
+    writeSummary(meta, contracts);
+    return;
+  }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lupa-snapshot-'));
   log(`Catálogo dados.gov.pt (${DATASET_ID})...`);
   const catalog = await listResources();
@@ -170,6 +190,7 @@ async function main() {
   const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ meta, contracts })), { level: 9 });
   fs.writeFileSync(path.join(OUT, 'contracts.json.gz'), gz);
   fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify(meta, null, 2));
+  writeSummary(meta, contracts);
   log(`Snapshot: ${contracts.length} contratos, ${Math.round(gz.length / 1e6)} MB comprimido, ${meta.periodFrom} a ${meta.periodTo}`);
 }
 
