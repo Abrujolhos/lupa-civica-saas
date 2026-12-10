@@ -13,7 +13,7 @@ on:
         required: false
   push:
     branches: [feat/dados-reais-base-ao-vivo]
-    paths: [scripts/build-snapshot.js, .github/workflows/dados-semanais.yml]
+    paths: [scripts/build-snapshot.js, server/adapters/**, .github/workflows/dados-semanais.yml]
 
 permissions:
   contents: write
