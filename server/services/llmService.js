@@ -20,8 +20,12 @@ async function postJson(url, body, { headers = {}, timeoutMs = DEFAULT_TIMEOUT_M
   return res.json();
 }
 
-function flagTitles(contract) {
-  return (contract.flags || []).map(f => f.title || f.code);
+function flagTitles(contract, lang = 'pt') {
+  return (contract.flags || []).map(f => (lang === 'en' && f.titleEn) || f.title || f.code);
+}
+
+function flagLines(contract, lang = 'pt') {
+  return (contract.flags || []).map(f => `- 🚨 **${(lang === 'en' && f.titleEn) || f.title || f.code}**: ${(lang === 'en' && f.descEn) || f.desc || ''}`);
 }
 
 class LLMService {
@@ -89,7 +93,7 @@ class LLMService {
    * - Análise de fracionamento de despesa (< €20.000), empresas recém-constituídas (<60 dias) e concentração no mesmo NIF
    * - Formulação de 3 questões fundamentadas ao abrigo da LADA (Lei de Acesso a Documentos Administrativos)
    */
-  async analyzeContract(contractData, customPrompt = '') {
+  async analyzeContract(contractData, customPrompt = '', lang = 'pt') {
     const systemPrompt = `Você é um Perito Sénior em Inteligência de Fontes Abertas (OSINT), Análise de Grafos de Influência e Auditoria de Contratação Pública em Portugal (Código dos Contratos Públicos - CCP / Lei de Acesso a Documentos Administrativos - LADA).
 
 MISSÃO DA ANÁLISE:
@@ -108,23 +112,27 @@ DADOS DO CONTRATO PROCESSADO (Portal BASE & Diário da República):
 ${customPrompt ? `\nINSTRUÇÕES ADICIONAIS DO INVESTIGADOR: ${customPrompt}` : ''}
 
 REGRAS DE RESPOSTA (Estrutura Obrigatória):
-1. **🔍 Diagnóstico OSINT & Redes de Influência**: Analise se o valor está no limiar do Ajuste Direto (€20.000), se há sinais de fracionamento ilícito de despesa ou se a empresa foi criada recentemente especificamente para este procedimento.
+1. **🔍 Diagnóstico OSINT & Redes de Influência**: Analise se o valor está no limiar do Ajuste Direto (antes de 2026-10-01: €20.000 bens/serviços e €30.000 empreitadas; CCP revisto pelo DL 177/2026: €75.000 e €150.000), se há sinais de fracionamento ilícito de despesa ou se a empresa foi criada recentemente especificamente para este procedimento.
 2. **🕸️ Hipótese de Cruzamento de Dados**: Especifique que registos de titulares de cargos públicos, declarações de interesses na Entidade da Transparência, redes de familiares/amigos ou ligações partidárias/autárquicas devem ser cruzados no Registo Central de Beneficiário Efetivo (RCBE) e Diário da República.
 3. **📜 3 Questões LADA (Pedido de Acesso a Documentos Administrativos)**: Formule 3 perguntas jurídicas concretas e fundamentadas para o jornalista ou auditor enviar ao organismo público a exigir cadernos de encargos, propostas concorrentes recusadas e atas de adjudicação.
 
-Apresente a análise em formato Markdown limpo, profissional e rigoroso.`;
+Apresente a análise em formato Markdown limpo, profissional e rigoroso. Os alertas são indicadores estatísticos, não provas: nunca afirme ilegalidade ou culpa.${lang === 'en' ? '\n\nIMPORTANT: Write the whole answer in English (keep Portuguese legal terms such as CCP, LADA and RCBE with a short English explanation).' : ''}`;
 
+    // Sem chave configurada: motor heurístico local, sem aviso de erro.
+    if (['openai', 'groq', 'openrouter'].includes(this.provider) && !this.apiKey) {
+      return this.generateFallbackAnalysis(contractData, false, lang);
+    }
     try {
       if (this.provider === 'openai' || this.provider === 'groq' || this.provider === 'openrouter') {
         return await this.callOpenAICompatible(systemPrompt);
       } else if (this.provider === 'ollama') {
         return await this.callOllama(systemPrompt);
       } else {
-        return this.generateFallbackAnalysis(contractData);
+        return this.generateFallbackAnalysis(contractData, false, lang);
       }
     } catch (err) {
       console.warn(`[LLM Service] Erro ao invocar LLM API (${this.provider}), a recorrer ao motor de resposta heurística offline:`, err.message);
-      return this.generateFallbackAnalysis(contractData, true);
+      return this.generateFallbackAnalysis(contractData, true, lang);
     }
   }
 
@@ -151,9 +159,10 @@ Apresente a análise em formato Markdown limpo, profissional e rigoroso.`;
     return data.response;
   }
 
-  generateFallbackAnalysis(contract, wasError = false) {
+  generateFallbackAnalysis(contract, wasError = false, lang = 'pt') {
     const isHigh = contract.riskScore >= 70;
     const val = contract.valorEuro || contract.valor || 0;
+    if (lang === 'en') return this.generateFallbackAnalysisEn(contract, wasError);
     return `### 🔍 Análise OSINT & Auditoria Cívica (Motor Heurístico Local)
 ${wasError ? '*Nota: A API de IA remota não respondeu ou a chave de API não foi introduzida nas definições. A apresentar parecer do motor heurístico local.*' : ''}
 
@@ -164,7 +173,7 @@ ${wasError ? '*Nota: A API de IA remota não respondeu ou a chave de API não fo
 - **Montante:** €${val.toLocaleString('pt-PT')}
 
 **Alertas de Concorrência & Redes de Influência:**
-${flagTitles(contract).map(t => `- 🚨 **${t}**`).join('\n') || '- Nenhum alerta identificado.'}
+${flagLines(contract).join('\n') || '- Nenhum alerta identificado.'}
 
 **Parecer OSINT do Auditor:**
 ${isHigh 
@@ -175,7 +184,40 @@ ${isHigh
 **Recomendações LADA (Lei de Acesso a Documentos):**
 1. Requerer à **${contract.adjudicante}** a cópia integral das propostas concorrentes submetidas e atas de decisão.
 2. Solicitar ao Registo Comercial a data exata de constituição e a lista de gerentes/sócios de **${contract.adjudicatario}**.
-3. Cruzar contratos com a mesma descrição celebrados nos últimos 12 meses para detetar fracionamento de despesa.`;
+3. Cruzar contratos com a mesma descrição celebrados nos últimos 12 meses para detetar fracionamento de despesa.
+
+*Os alertas são indicadores estatísticos para verificação, não provas de irregularidade.*`;
+  }
+
+  generateFallbackAnalysisEn(contract, wasError = false) {
+    const isHigh = contract.riskScore >= 70;
+    const val = contract.valorEuro || contract.valor || 0;
+    const eur = v => `€${Number(v || 0).toLocaleString('en-GB', { maximumFractionDigits: 2 })}`;
+    const level = { ELEVADO: 'HIGH', 'MÉDIO': 'MEDIUM', BAIXO: 'LOW' }[contract.riskLevel] || contract.riskLevel;
+    return `### 🔍 OSINT & Civic Audit Review (Local Heuristic Engine)
+${wasError ? '*Note: the remote AI API did not respond or no API key is set. Showing the local heuristic engine review.*' : ''}
+
+**Risk indicator summary:**
+- **Statistical rating:** ${level} (${contract.riskScore}/100)
+- **Contracting authority:** ${contract.adjudicante} (tax ID: ${contract.nifAdjudicante})
+- **Supplier:** ${contract.adjudicatario} (tax ID: ${contract.nifAdjudicatario})
+- **Amount:** ${eur(val)} · **Procedure:** ${contract.tipoProcedimento} (direct award = no competitive tender)
+
+**Alerts:**
+${flagLines(contract, 'en').join('\n') || '- No alerts triggered.'}
+
+**Auditor's assessment:**
+${isHigh
+  ? `This procedure shows atypical features that are worth verifying. A **${eur(val)}** contract was awarded directly (without a competitive tender) and triggered the alerts listed above. Suggested check: look up the supplier's tax ID **${contract.nifAdjudicatario}** in the Central Register of Beneficial Owners (RCBE) for links to public officials or their relatives.`
+  : `The statistical criteria did not detect strong deviations in this ${eur(val)} contract. The absence of alerts does not replace a document review.`
+}
+
+**Document requests under LADA (Portuguese access-to-administrative-documents law):**
+1. Ask **${contract.adjudicante}** for the full procedure file: specifications, invitation, proposals received and the award decision.
+2. Request from the Commercial Registry the incorporation date and the managers/shareholders of **${contract.adjudicatario}**.
+3. Cross-check contracts with the same subject signed in the last 12 months to detect possible splitting of expenditure.
+
+*Alerts are statistical indicators to be checked, not evidence of wrongdoing.*`;
   }
 }
 

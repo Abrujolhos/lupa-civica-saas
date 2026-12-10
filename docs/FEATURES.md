@@ -4,7 +4,8 @@
 
 - [x] Importação XLSX/CSV de dados abertos do IMPIC e exportações base.gov.pt (UI e CLI), com relatório de colunas não reconhecidas
 - [x] Modo substituir ou juntar (sem duplicados por id); persistência local em `data/contracts.json`
-- [x] Regra `FRACIONAMENTO_LIMITE`: ajuste direto ≥ 95% do limite (20.000 € bens/serviços, 30.000 € empreitadas)
+- [x] Regra `FRACIONAMENTO_LIMITE`: ajuste direto ≥ 95% do limite (CCP revisto, desde 2026-10-01: 75.000 € bens/serviços, 150.000 € empreitadas; antes: 20.000 € e 30.000 €)
+- [x] Recolha em tempo real do Portal BASE (ajustes diretos dos últimos N dias, com detalhe dos contratos com indícios)
 - [x] Regra `RECORRENCIA_AJUSTES`: vários ajustes diretos entre o mesmo par
 - [x] Regra `ACUMULADO_ACIMA_LIMITE`: acumulado do par (mesma divisão CPV) em 3 anos económicos ≥ limite
 - [x] Regra `EMP_RECENTE`: empresa constituída ≤ 60 dias antes (só com dados de registo)

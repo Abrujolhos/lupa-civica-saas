@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Search, LayoutDashboard, Share2, ShieldAlert, FileText, Download, X } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 export default function CommandMenu({ isOpen, onClose, onSelectTab, contracts = [] }) {
   const [query, setQuery] = useState('');
+  const { t } = useI18n();
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -33,7 +35,7 @@ export default function CommandMenu({ isOpen, onClose, onSelectTab, contracts = 
           <input
             type="text"
             autoFocus
-            placeholder="Pesquisar por NIF, Autarquia, Empresa ou Alerta (Ctrl+K)..."
+            placeholder={t('Pesquisar por NIF, Autarquia, Empresa ou Alerta (Ctrl+K)...')}
             value={query}
             onChange={e => setQuery(e.target.value)}
             class="w-full bg-transparent text-sm text-white focus:outline-none placeholder-gray-500"
@@ -45,13 +47,13 @@ export default function CommandMenu({ isOpen, onClose, onSelectTab, contracts = 
 
         <div class="p-3 max-h-96 overflow-y-auto space-y-4 text-xs">
           <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-3">Navegação Rápida</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-3">{t('Navegação Rápida')}</span>
             <div class="mt-1 space-y-1">
               {[
-                { id: 'DASHBOARD', label: 'Painel Executivo & Métricas de Transparência', icon: LayoutDashboard },
-                { id: 'GRAPH', label: 'Visualizador de Redes de Influência em Grafo', icon: Share2 },
-                { id: 'CONTRACTS', label: 'Lista de Contratos & Análise de Red Flags', icon: ShieldAlert },
-                { id: 'DOSSIER', label: 'Dossiê de Financiamento & Pitch Deck (€75.000)', icon: FileText }
+                { id: 'DASHBOARD', label: t('Painel Executivo & Métricas de Transparência'), icon: LayoutDashboard },
+                { id: 'GRAPH', label: t('Visualizador de Redes de Influência em Grafo'), icon: Share2 },
+                { id: 'CONTRACTS', label: t('Lista de Contratos & Análise de Red Flags'), icon: ShieldAlert },
+                { id: 'DOSSIER', label: t('Dossiê de Financiamento & Pitch Deck (€75.000)'), icon: FileText }
               ].map(item => {
                 const Icon = item.icon;
                 return (
@@ -70,7 +72,7 @@ export default function CommandMenu({ isOpen, onClose, onSelectTab, contracts = 
 
           {filteredContracts.length > 0 && (
             <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-3">Contratos Sinalizados Encontrados</span>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-3">{t('Contratos Sinalizados Encontrados')}</span>
               <div class="mt-1 space-y-1">
                 {filteredContracts.map((c, idx) => (
                   <div key={idx} class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 flex justify-between items-center">
@@ -81,7 +83,7 @@ export default function CommandMenu({ isOpen, onClose, onSelectTab, contracts = 
                     <span class={`text-[10px] px-2 py-0.5 rounded font-bold ${
                       c.riskLevel === 'ELEVADO' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'
                     }`}>
-                      Risco {c.riskScore}/100
+                      {t('Risco {s}/100', { s: c.riskScore })}
                     </span>
                   </div>
                 ))}

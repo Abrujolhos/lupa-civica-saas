@@ -7,10 +7,16 @@ import { createApp } from '../server/app.js';
 import { createContractStore } from '../server/services/contractStore.js';
 import { createSettingsStore } from '../server/services/settingsStore.js';
 import llmService from '../server/services/llmService.js';
+import { createSnapshotSync } from '../server/services/snapshotSync.js';
 
 llmService.updateConfig({ provider: 'heuristic', apiKey: '' });
 
 const store = createContractStore({ dataFile: '/tmp/lupa-civica/contracts.json' });
 const settings = createSettingsStore({ file: '/tmp/lupa-civica/settings.json' });
 
-export default createApp({ store, settings, serveFrontend: false, demoMode: true });
+// Dados reais por defeito: ao arrancar a instância, carrega o snapshot semanal
+// dos dados oficiais (IMPIC / dados.gov.pt). Os pedidos esperam por este passo.
+const snapshotSync = createSnapshotSync({ store, cacheFile: '/tmp/lupa-civica/snapshot.json.gz' });
+const ready = store.getMeta().source === 'demo' ? snapshotSync.loadInitial() : Promise.resolve();
+
+export default createApp({ store, settings, snapshotSync, ready, serveFrontend: false, demoMode: true });

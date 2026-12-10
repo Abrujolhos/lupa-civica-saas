@@ -9,8 +9,10 @@ import GraphViewTab from './components/GraphViewTab';
 import ContractsTab from './components/ContractsTab';
 import DossierTab from './components/DossierTab';
 import CommandMenu from './components/CommandMenu';
+import { useI18n, LangSwitch } from './i18n';
 
 export default function App() {
+  const { t, lang, locale } = useI18n();
   const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'graph', 'contracts', 'dossier'
   const [isCommandMenuOpen, setIsCommandMenuOpen] = useState(false);
   const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
@@ -50,7 +52,7 @@ export default function App() {
       setDataMeta(a.data || { source: 'demo', count: 0 });
       setLoadError('');
     } catch (err) {
-      setLoadError('Não foi possível ligar ao servidor (npm run dev:server).');
+      setLoadError(t('Não foi possível ligar ao servidor (npm run dev:server).'));
     } finally {
       setIsLoading(false);
     }
@@ -62,23 +64,96 @@ export default function App() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setImportStatus(`A importar ${file.name}...`);
+    setImportStatus(t('A importar {name}...', { name: file.name }));
     const form = new FormData();
     form.append('file', file);
     try {
       const res = await fetch('/api/import', { method: 'POST', body: form });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      setImportStatus(`${body.imported} contratos importados${body.skipped ? ` (${body.skipped} linhas ignoradas)` : ''}.`);
+      setImportStatus(t('{n} contratos importados{skipped}.', { n: body.imported, skipped: body.skipped ? t(' ({n} linhas ignoradas)', { n: body.skipped }) : '' }));
       await loadData();
     } catch (err) {
-      setImportStatus(`Erro na importação: ${err.message}`);
+      setImportStatus(t('Erro na importação: {msg}', { msg: err.message }));
+    }
+  };
+
+  // Recolha em tempo real do Portal BASE
+  const [syncState, setSyncState] = useState(null);
+  const syncTimer = useRef(null);
+
+  const describeSync = (st) => {
+    if (!st) return '';
+    if (st.phase === 'a descarregar') return t('A descarregar os dados oficiais (IMPIC / dados.gov.pt): {mb} MB...', { mb: ((st.bytes || 0) / 1e6).toFixed(1) });
+    if (st.phase === 'a ler') return t('A ler os contratos...');
+    if (st.phase === 'a analisar') return t('A calcular os indicadores de risco em {n} contratos...', { n: (st.contracts || 0).toLocaleString(locale) });
+    if (st.phase === 'concluído' && st.result?.seconds !== undefined) return t('Dados oficiais atualizados: {n} contratos analisados em {s} s.', { n: st.result.contracts.toLocaleString(locale), s: st.result.seconds });
+    if (st.phase === 'lista') return t('A recolher do Portal BASE: {n} contratos (página {p})...', { n: st.fetched || 0, p: st.pagesDone || 0 });
+    if (st.phase === 'detalhe') return t('A obter detalhe dos contratos com indícios: {d}/{t}...', { d: st.detailsDone || 0, t: st.detailsPlanned || 0 });
+    if (st.phase === 'a iniciar') return t('A ligar ao Portal BASE...');
+    if (st.phase === 'erro') return t('Erro: {msg}', { msg: st.error });
+    if (st.phase === 'concluído') return t('Recolha concluída: {n} contratos, {d} com detalhe.', { n: st.result?.contracts ?? 0, d: st.result?.detailed ?? 0 });
+    return '';
+  };
+
+  const pollSync = useCallback(async () => {
+    try {
+      const body = await fetch('/api/sync/status').then(r => r.json());
+      const st = body.official?.running || body.official?.phase !== 'idle' && !body.status?.running ? body.official : body.status;
+      setSyncState(st);
+      if (st?.running) {
+        if (st.phase === 'detalhe') loadData();
+        syncTimer.current = setTimeout(pollSync, 2500);
+      } else {
+        syncTimer.current = null;
+        await loadData();
+      }
+    } catch {
+      syncTimer.current = setTimeout(pollSync, 5000);
+    }
+  }, [loadData]);
+
+  useEffect(() => {
+    // Retomar o acompanhamento se uma recolha já estiver a correr (ex.: página recarregada).
+    fetch('/api/sync/status').then(r => r.json()).then(b => { if (b.status?.running || b.official?.running) pollSync(); }).catch(() => {});
+    return () => syncTimer.current && clearTimeout(syncTimer.current);
+  }, [pollSync]);
+
+  const handleSyncBase = async (days = 7) => {
+    setImportStatus('');
+    setSyncState({ running: true, phase: 'a iniciar' });
+    try {
+      const res = await fetch('/api/sync/base', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ days })
+      });
+      const body = await res.json();
+      setSyncState(body.status || { phase: 'erro', error: body.error || `HTTP ${res.status}` });
+      if (res.status === 202) pollSync();
+      else await loadData();
+    } catch (err) {
+      setSyncState({ phase: 'erro', error: err.message });
+    }
+  };
+
+  const handleSyncOfficial = async () => {
+    setImportStatus('');
+    setSyncState({ running: true, phase: 'a descarregar', bytes: 0 });
+    try {
+      const res = await fetch('/api/sync/oficial', { method: 'POST' });
+      const body = await res.json();
+      setSyncState(body.status || { phase: 'erro', error: body.error || `HTTP ${res.status}` });
+      if (res.status === 202) pollSync();
+      else await loadData();
+    } catch (err) {
+      setSyncState({ phase: 'erro', error: err.message });
     }
   };
 
   const handleResetDemo = async () => {
     await fetch('/api/data/reset', { method: 'POST' });
-    setImportStatus('Dados de demonstração repostos.');
+    setImportStatus(t('Dados de demonstração repostos.'));
     await loadData();
   };
 
@@ -125,10 +200,10 @@ export default function App() {
     e.preventDefault();
     try {
       await saveAiConfig();
-      setSaveStatus('Configuração gravada.');
+      setSaveStatus(t('Configuração gravada.'));
       setTimeout(() => { setSaveStatus(''); setIsAiSettingsOpen(false); }, 1200);
     } catch (err) {
-      setSaveStatus(`Erro ao gravar: ${err.message}`);
+      setSaveStatus(t('Erro ao gravar: {msg}', { msg: err.message }));
     }
   };
 
@@ -162,7 +237,7 @@ export default function App() {
                 PORTUGAL v2.5
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 font-mono">Public Procurement Risk & Network Graph Platform</p>
+            <p className="text-[11px] text-slate-400 font-mono">{t('Public Procurement Risk & Network Graph Platform')}</p>
           </div>
         </div>
 
@@ -177,7 +252,7 @@ export default function App() {
             }`}
           >
             <BarChart3 className="w-4 h-4" />
-            <span>Dashboard & ROI</span>
+            <span>{t('Dashboard & ROI')}</span>
           </button>
 
           <button
@@ -189,7 +264,7 @@ export default function App() {
             }`}
           >
             <Share2 className="w-4 h-4" />
-            <span>Grafo de Redes</span>
+            <span>{t('Grafo de Redes')}</span>
           </button>
 
           <button
@@ -201,7 +276,7 @@ export default function App() {
             }`}
           >
             <FileSpreadsheet className="w-4 h-4" />
-            <span>Contratos & Inspector</span>
+            <span>{t('Contratos & Inspector')}</span>
           </button>
 
           <button
@@ -213,27 +288,37 @@ export default function App() {
             }`}
           >
             <Award className="w-4 h-4" />
-            <span>Candidatura €75k</span>
+            <span>{t('Candidatura €75k')}</span>
           </button>
         </nav>
 
         {/* Right Action Menu */}
         <div className="flex items-center space-x-3">
+          <LangSwitch />
+          <button
+            onClick={handleSyncOfficial}
+            disabled={Boolean(syncState?.running)}
+            className="flex items-center space-x-2 bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-wait text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+            title={t('Carregar a versão mais recente dos dados abertos oficiais de contratação pública (IMPIC / Portal BASE, via dados.gov.pt), atualizada todas as semanas')}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncState?.running ? 'animate-spin' : ''}`} />
+            <span>{syncState?.running ? t('A atualizar...') : t('Atualizar dados oficiais')}</span>
+          </button>
           <input ref={fileInputRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={handleImportFile} />
           <button
             onClick={() => fileInputRef.current?.click()}
             className="flex items-center space-x-2 bg-emerald-600/90 hover:bg-emerald-500 text-slate-950 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
-            title="Importar ficheiro de contratos do Portal BASE / dados.gov.pt (XLSX ou CSV)"
+            title={t('Importar ficheiro de contratos do Portal BASE / dados.gov.pt (XLSX ou CSV)')}
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>Importar dados</span>
+            <span>{t('Importar dados')}</span>
           </button>
 
           {/* Quick AI Provider Status */}
           <button
             onClick={() => setIsAiSettingsOpen(true)}
             className="hidden sm:flex items-center space-x-2 bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 px-3 py-1.5 rounded-lg text-xs transition-all text-slate-300"
-            title="Configurar Modelo de Inteligência Artificial"
+            title={t('Configurar Modelo de Inteligência Artificial')}
           >
             <Bot className="w-4 h-4 text-emerald-400" />
             <span className="capitalize text-slate-200 font-medium">API: {aiConfig.provider}</span>
@@ -257,11 +342,24 @@ export default function App() {
           <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border ${dataMeta.source === 'demo' ? 'border-amber-500/40 text-amber-300 bg-amber-500/10' : 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'}`}>
             <Database className="w-3.5 h-3.5" />
             {dataMeta.source === 'demo'
-              ? 'Dados de demonstração (fictícios). Importe um ficheiro do Portal BASE para analisar contratos reais.'
-              : `${dataMeta.count.toLocaleString('pt-PT')} contratos importados${dataMeta.importedAt ? ` em ${new Date(dataMeta.importedAt).toLocaleString('pt-PT')}` : ''}`}
+              ? t('Dados de demonstração (fictícios). Clique em "Atualizar dados oficiais" para carregar contratos reais.')
+              : dataMeta.source === 'live' && dataMeta.sourceInfo
+                ? <>
+                    <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    {t('Dados reais: {n} {what} publicados no ', { n: dataMeta.count.toLocaleString(locale), what: t((dataMeta.sourceInfo.procedure || 'contratos').toLowerCase()) })}
+                    <a href={dataMeta.sourceInfo.url} target="_blank" rel="noreferrer" className="underline">Portal BASE</a>
+                    {t(' de {from} a {to}', { from: new Date(dataMeta.sourceInfo.periodFrom).toLocaleDateString(locale), to: dataMeta.sourceInfo.periodTo ? new Date(dataMeta.sourceInfo.periodTo).toLocaleDateString(locale) : t('hoje') })}
+                    {dataMeta.sourceInfo.kind === 'snapshot'
+                      ? t(' · dados abertos oficiais (IMPIC, dados.gov.pt), processados a {date} · atualização semanal', { date: new Date(dataMeta.sourceInfo.generatedAt || dataMeta.sourceInfo.syncedAt).toLocaleString(locale) })
+                      : t(' · recolhidos às {date}', { date: new Date(dataMeta.sourceInfo.syncedAt).toLocaleString(locale) }) + (dataMeta.sourceInfo.partial ? t(' (recolha parcial)') : '')}
+                  </>
+                : t('{n} contratos importados', { n: dataMeta.count.toLocaleString(locale) }) + (dataMeta.importedAt ? t(' em {date}', { date: new Date(dataMeta.importedAt).toLocaleString(locale) }) : '')}
           </span>
+          {syncState && syncState.phase !== 'idle' && (
+            <span className={syncState.phase === 'erro' ? 'text-rose-300' : 'text-indigo-200'}>{describeSync(syncState)}</span>
+          )}
           {dataMeta.source !== 'demo' && (
-            <button onClick={handleResetDemo} className="text-slate-400 hover:text-slate-200 underline">Repor demonstração</button>
+            <button onClick={handleResetDemo} className="text-slate-400 hover:text-slate-200 underline">{t('Repor demonstração')}</button>
           )}
           {importStatus && <span className="text-slate-300">{importStatus}</span>}
         </div>
@@ -270,7 +368,7 @@ export default function App() {
           <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
             <AlertTriangle className="w-4 h-4" />
             <span>{loadError}</span>
-            <button onClick={loadData} className="ml-auto flex items-center gap-1 underline"><RefreshCw className="w-3.5 h-3.5" />Tentar novamente</button>
+            <button onClick={loadData} className="ml-auto flex items-center gap-1 underline"><RefreshCw className="w-3.5 h-3.5" />{t('Tentar novamente')}</button>
           </div>
         )}
 
@@ -293,18 +391,18 @@ export default function App() {
         <div className="flex items-center space-x-4">
           <span className="flex items-center space-x-1.5 text-emerald-400 font-mono">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block"></span>
-            <span>{loadError ? 'Servidor indisponível' : isDemoMode ? 'Demonstração pública' : 'Servidor local ativo'}</span>
+            <span>{loadError ? t('Servidor indisponível') : isDemoMode ? t('Demonstração pública') : t('Servidor local ativo')}</span>
           </span>
           <span className="text-slate-600">|</span>
-          <span>Fonte: Portal BASE & Diário da República</span>
+          <span>{t('Fonte: dados abertos do Portal BASE (IMPIC, dados.gov.pt)')}</span>
           <span className="text-slate-600">|</span>
-          <a href="/sobre.html" className="hover:text-slate-200 underline">Sobre</a>
+          <a href={lang === 'en' ? '/about.html' : '/sobre.html'} className="hover:text-slate-200 underline">{t('Sobre')}</a>
           <span className="text-slate-600">|</span>
-          <a href="https://github.com/Abrujolhos/lupa-civica-saas/issues/new/choose" target="_blank" rel="noreferrer" className="hover:text-slate-200 underline">Reportar problema ou sugestão</a>
+          <a href="https://github.com/Abrujolhos/lupa-civica-saas/issues/new/choose" target="_blank" rel="noreferrer" className="hover:text-slate-200 underline">{t('Reportar problema ou sugestão')}</a>
         </div>
         <div className="flex items-center space-x-4 text-slate-500">
-          <span>Taxa Padrão Auditoria: <strong>€20/hora</strong></span>
-          <span>by Hey.AI · código aberto (MIT)</span>
+          <span>{t('Os alertas são indicadores estatísticos para verificação, não acusações.')}</span>
+          <span>{t('by Hey.AI · código aberto (MIT)')}</span>
         </div>
       </footer>
 
@@ -337,46 +435,46 @@ export default function App() {
                 <Cpu className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-100">Configuração de API de Inteligência Artificial</h3>
-                <p className="text-xs text-slate-400">Insira a sua chave de API remota (Groq / OpenAI / Gemini / OpenRouter) ou selecione Ollama local.</p>
+                <h3 className="text-lg font-bold text-slate-100">{t('Configuração de API de Inteligência Artificial')}</h3>
+                <p className="text-xs text-slate-400">{t('Insira a sua chave de API remota (Groq / OpenAI / Gemini / OpenRouter) ou selecione Ollama local.')}</p>
               </div>
             </div>
 
             <form onSubmit={handleSaveAiConfig} className="space-y-4 text-sm">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Provedor de IA (Padrão API)</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">{t('Provedor de IA (Padrão API)')}</label>
                 <select
                   value={aiConfig.provider}
                   onChange={(e) => setAiConfig({ ...aiConfig, provider: e.target.value })}
                   className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
                 >
-                  <option value="groq">Groq Cloud API (Gratuito / Alta Velocidade - Padrão)</option>
+                  <option value="groq">{t('Groq Cloud API (Gratuito / Alta Velocidade - Padrão)')}</option>
                   <option value="openai">OpenAI / Compatible API (GPT-4o)</option>
-                  <option value="openrouter">OpenRouter API (Modelos Multi-Cloud)</option>
-                  <option value="ollama">Ollama Local (Opcional - Requer servidor Ollama ativo)</option>
-                  <option value="fallback">Motor Heurístico Local (Offline / Sem API)</option>
+                  <option value="openrouter">{t('OpenRouter API (Modelos Multi-Cloud)')}</option>
+                  <option value="ollama">{t('Ollama Local (Opcional - Requer servidor Ollama ativo)')}</option>
+                  <option value="fallback">{t('Motor Heurístico Local (Offline / Sem API)')}</option>
                 </select>
               </div>
 
               {(aiConfig.provider === 'groq' || aiConfig.provider === 'openai' || aiConfig.provider === 'openrouter') && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Chave de API (API Key)</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">{t('Chave de API (API Key)')}</label>
                     <input
                       type="password"
                       value={aiConfig.apiKey || ''}
                       onChange={(e) => setAiConfig({ ...aiConfig, apiKey: e.target.value })}
-                      placeholder="Ex: gsk_... ou sk-..."
+                      placeholder={t('Ex: gsk_... ou sk-...')}
                       className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 font-mono text-xs focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Modelo de IA</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">{t('Modelo de IA')}</label>
                     <input
                       type="text"
                       value={aiConfig.model}
                       onChange={(e) => setAiConfig({ ...aiConfig, model: e.target.value })}
-                      placeholder="llama-3.1-70b-versatile ou gpt-4o"
+                      placeholder={t('llama-3.1-70b-versatile ou gpt-4o')}
                       className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 font-mono text-xs focus:outline-none focus:border-emerald-500"
                     />
                   </div>
@@ -386,7 +484,7 @@ export default function App() {
               {aiConfig.provider === 'ollama' && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Endpoint do Ollama Local</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">{t('Endpoint do Ollama Local')}</label>
                     <input
                       type="text"
                       value={aiConfig.endpoint}
@@ -396,7 +494,7 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Nome do Modelo Local</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">{t('Nome do Modelo Local')}</label>
                     <input
                       type="text"
                       value={aiConfig.model}
@@ -410,17 +508,17 @@ export default function App() {
 
               {isDemoMode && (
                 <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs rounded-lg">
-                  Demonstração pública: a configuração de IA está desativada e a análise usa o motor heurístico local. Instale a app para usar a sua chave.
+                  {t('Demonstração pública: a configuração de IA está desativada e a análise usa o motor heurístico local. Instale a app para usar a sua chave.')}
                 </div>
               )}
 
               {aiConfig.hasApiKey && !aiConfig.apiKey && (
-                <p className="text-[11px] text-slate-400">Há uma chave guardada. Deixe o campo vazio para a manter.</p>
+                <p className="text-[11px] text-slate-400">{t('Há uma chave guardada. Deixe o campo vazio para a manter.')}</p>
               )}
 
               {testStatus && (
                 <div className={`p-2.5 text-xs rounded-lg border ${testStatus.loading ? 'border-slate-700 text-slate-300' : testStatus.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-300'}`}>
-                  {testStatus.loading ? 'A testar ligação...' : `${testStatus.ok ? 'OK' : 'Falhou'}: ${testStatus.reason}`}
+                  {testStatus.loading ? t('A testar ligação...') : `${testStatus.ok ? 'OK' : t('Falhou')}: ${testStatus.reason}`}
                 </div>
               )}
 
@@ -437,7 +535,7 @@ export default function App() {
                   onClick={() => setIsAiSettingsOpen(false)}
                   className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg"
                 >
-                  Cancelar
+                  {t('Cancelar')}
                 </button>
                 <button
                   type="button"
@@ -445,14 +543,14 @@ export default function App() {
                   disabled={isDemoMode || testStatus?.loading}
                   className="px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700"
                 >
-                  Testar ligação
+                  {t('Testar ligação')}
                 </button>
                 <button
                   type="submit"
                   disabled={isDemoMode}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-md shadow-emerald-950/40"
                 >
-                  Guardar Definições
+                  {t('Guardar Definições')}
                 </button>
               </div>
             </form>

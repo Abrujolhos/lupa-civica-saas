@@ -12,7 +12,8 @@
     "start": "node server/index.js",
     "test": "node --test",
     "import": "node scripts/import.js",
-    "mcp": "node server/mcp/stdio.js"
+    "mcp": "node server/mcp/stdio.js",
+    "snapshot": "node scripts/build-snapshot.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

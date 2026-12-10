@@ -8,11 +8,12 @@ import { fileURLToPath } from 'url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createContractStore } from '../services/contractStore.js';
 import { createMcpServer } from './createMcpServer.js';
+import { createLiveSync } from '../services/liveSync.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataFile = process.env.DATA_FILE || path.join(__dirname, '..', '..', 'data', 'contracts.json');
 
 const store = createContractStore({ dataFile });
-const server = createMcpServer({ store });
+const server = createMcpServer({ store, liveSync: createLiveSync({ store, log: { error: (...a) => console.error(...a) } }) });
 await server.connect(new StdioServerTransport());
 console.error(`[lupa-civica MCP] pronto (${store.getMeta().source}, ${store.getMeta().count} contratos)`);

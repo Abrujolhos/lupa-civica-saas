@@ -14,13 +14,27 @@ function summarize(c) {
     id: c.id, objecto: c.objecto, adjudicante: c.adjudicante, nifAdjudicante: c.nifAdjudicante,
     adjudicatario: c.adjudicatario, nifAdjudicatario: c.nifAdjudicatario, valorEuro: c.valorEuro,
     tipoProcedimento: c.tipoProcedimento, dataCelebracao: c.dataCelebracao, cpv: c.cpv,
-    riskScore: c.riskScore, riskLevel: c.riskLevel,
+    riskScore: c.riskScore, riskLevel: c.riskLevel, url: c.url || null,
     flags: c.flags.map(f => ({ code: f.code, title: f.title, desc: f.desc }))
   };
 }
 
-export function createMcpServer({ store, version = '0.1.0' }) {
+export function createMcpServer({ store, liveSync = null, version = '0.1.0' }) {
   const server = new McpServer({ name: 'lupa-civica', version });
+
+  if (liveSync) {
+    server.registerTool('sync_portal_base', {
+      title: 'Recolher dados reais do Portal BASE',
+      description: 'Recolhe em tempo real os ajustes diretos publicados no Portal BASE nos últimos dias, com detalhe dos contratos com indícios. Demora alguns minutos.',
+      inputSchema: {
+        days: z.number().int().min(1).max(60).optional().describe('Dias para trás (defeito 7)'),
+        maxContracts: z.number().int().min(25).max(5000).optional().describe('Máximo de contratos (defeito 1000)')
+      }
+    }, async ({ days, maxContracts }) => {
+      const status = await liveSync.runAndWait({ ...(days ? { days } : {}), ...(maxContracts ? { maxContracts } : {}) });
+      return asText({ status, data: store.getMeta() });
+    });
+  }
 
   server.registerTool('search_contracts', {
     title: 'Pesquisar contratos',
@@ -87,7 +101,7 @@ export function createMcpServer({ store, version = '0.1.0' }) {
   }, async () => asText({
     config: DEFAULT_RULES_CONFIG,
     rules: {
-      FRACIONAMENTO_LIMITE: 'Ajuste direto com valor >= nearLimitRatio x limite e abaixo do limite',
+      FRACIONAMENTO_LIMITE: 'Ajuste direto com valor >= nearLimitRatio x limite e abaixo do limite (limites do CCP revisto pelo DL 177/2026 a partir de ccp2026StartDate)',
       RECORRENCIA_AJUSTES: 'Mais de um ajuste direto entre o mesmo adjudicante e adjudicatário',
       ACUMULADO_ACIMA_LIMITE: 'Acumulado de ajustes diretos do mesmo par (mesma divisão CPV) na janela de anos >= limite',
       EMP_RECENTE: 'Empresa constituída até recentCompanyMaxDays antes da celebração'

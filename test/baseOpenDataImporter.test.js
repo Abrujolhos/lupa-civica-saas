@@ -87,3 +87,48 @@ test('ficheiro sem colunas reconhecidas devolve as obrigatórias em falta', asyn
   assert.equal(contracts.length, 0);
   assert.equal(columns.missingRequired.length, 5);
 });
+
+test('formato real do IMPIC (dados.gov.pt, 2026): entidades chave=valor, datas Excel, CPV', async () => {
+  const { buildColumnMap, rowToContract } = await import('../server/adapters/baseOpenDataImporter.js');
+  // Cabeçalhos e linha copiados do ficheiro contratos2025.xlsx (2026-12-06); entidades fictícias.
+  const headers = 'idcontrato|nAnuncio|TipoAnuncio|idINCM|tipoContrato|idprocedimento|tipoprocedimento|objectoContrato|descContrato|adjudicante|adjudicatarios|dataPublicacao|dataCelebracaoContrato|precoContratual|CPV|prazoExecucao|LocalExecucao|fundamentacao|ProcedimentoCentralizado|numAcordoQuadro|DescrAcordoQuadro|precoBaseProcedimento|dataDecisaoAdjudicacao|dataFechoContrato|PrecoTotalEfetivo|regime|justifNReducEscrContrato|tipoFimContrato|CritMateriais|concorrentes|linkPecasProc|Observacoes|ContratEcologico|Ano|fundamentAjusteDireto'.split('|');
+  const columns = buildColumnMap(headers);
+  assert.deepEqual(columns.missingRequired, []);
+  const row = new Array(headers.length).fill(null);
+  const set = (h, v) => { row[headers.indexOf(h)] = v; };
+  set('idcontrato', 11070315);
+  set('tipoContrato', 'Aquisição de serviços');
+  set('tipoprocedimento', 'Ajuste Direto Regime Geral');
+  set('objectoContrato', 'Manutenção de viaturas');
+  set('adjudicante', 'nifEntContrato=500000001|descEntContrato=Município de Exemplo|codPaisEntContrato=PRT|NUTsCod=PT300|NUTsDesc=Região Autónoma da Madeira|tipoEntidade=Autoridade local');
+  set('adjudicatarios', 'nifEntContrato=509000001|descEntContrato=Oficina Exemplo, Lda.|codPaisEntContrato=PRT|adjudicatarioPME=Sim');
+  set('dataPublicacao', 45671);
+  set('dataCelebracaoContrato', 45650);
+  set('precoContratual', 10776);
+  set('CPV', 'cpvID=50000000-5|cpvdescricao=Serviços de reparação e manutenção|cpvValor=10776');
+  set('regime', 'Código dos Contratos Públicos (DL 111-B/2017)');
+  set('concorrentes', 'nifEntContrato=509000001|descEntContrato=Oficina Exemplo, Lda.');
+  const c = rowToContract(row, columns, 1, 'impic-2025');
+  assert.equal(c.id, '11070315');
+  assert.equal(c.adjudicante, 'Município de Exemplo');
+  assert.equal(c.nifAdjudicante, '500000001');
+  assert.equal(c.adjudicatario, 'Oficina Exemplo, Lda.');
+  assert.equal(c.nifAdjudicatario, '509000001');
+  assert.equal(c.dataCelebracao, '2024-12-24');
+  assert.equal(c.dataPublicacao, '2025-01-14');
+  assert.equal(c.valorEuro, 10776);
+  assert.equal(c.cpv, '50000000-5 - Serviços de reparação e manutenção');
+  assert.equal(c.distrito, 'Região Autónoma da Madeira');
+  assert.equal(c.pme, true);
+  assert.equal(c.concorrentes, 1);
+  assert.match(c.regime, /111-B\/2017/);
+});
+
+test('várias entidades no formato do IMPIC e adjudicatário estrangeiro sem NIF', async () => {
+  const { parseEntity } = await import('../server/adapters/baseOpenDataImporter.js');
+  const e = parseEntity('nifEntContrato=509000001|descEntContrato=Empresa A, Lda.|codPaisEntContrato=PRT;nifEntContrato=-|descEntContrato=Empresa B S.L.U.|codPaisEntContrato=ESP');
+  assert.equal(e.all.length, 2);
+  assert.equal(e.nif, '509000001');
+  assert.equal(e.all[1].nif, null);
+  assert.equal(e.all[1].name, 'Empresa B S.L.U.');
+});
