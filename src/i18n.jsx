@@ -35,6 +35,7 @@ const EN = {
   '{n} contratos importados': '{n} contracts imported',
   ' em {date}': ' on {date}',
   'Repor demonstração': 'Reset to demo data',
+  'A carregar os dados oficiais (cerca de 200 mil contratos)...': 'Loading official data (about 200,000 contracts)...',
   'Dados de demonstração repostos.': 'Demo data restored.',
   'A importar {name}...': 'Importing {name}...',
   '{n} contratos importados{skipped}.': '{n} contracts imported{skipped}.',
