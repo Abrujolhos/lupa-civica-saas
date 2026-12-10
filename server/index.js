@@ -16,13 +16,13 @@ const SETTINGS_FILE = process.env.SETTINGS_FILE || path.join(path.dirname(DATA_F
 const store = createContractStore({ dataFile: DATA_FILE });
 const settings = createSettingsStore({ file: SETTINGS_FILE });
 llmService.loadSaved(settings.getAi());
-const snapshotSync = createSnapshotSync({ store });
+const snapshotSync = createSnapshotSync({ store, cacheFile: path.join(path.dirname(DATA_FILE), 'snapshot.json.gz') });
 const app = createApp({ store, settings, snapshotSync });
 
 // Primeiro arranque sem dados: carrega logo os dados oficiais da última semana.
 if (store.getMeta().source === 'demo' && process.env.AUTO_SNAPSHOT !== '0') {
-  console.log('A carregar os dados oficiais da última semana (IMPIC / dados.gov.pt)...');
-  snapshotSync.runAndWait().then(s => console.log(s.error ? `Não foi possível: ${s.error}` : `Dados oficiais carregados: ${s.result.contracts} contratos.`));
+  console.log(snapshotSync.hasCache() ? 'A carregar os dados oficiais (cópia local)...' : 'A descarregar os dados oficiais da última semana (IMPIC / dados.gov.pt)...');
+  snapshotSync.loadInitial().then(s => console.log(s.error ? `Não foi possível: ${s.error}` : `Dados oficiais carregados: ${s.result.contracts} contratos.`));
 }
 
 app.listen(PORT, () => {

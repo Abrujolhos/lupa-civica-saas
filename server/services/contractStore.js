@@ -75,9 +75,10 @@ export function createContractStore({ dataFile } = {}) {
      * Dados recolhidos em tempo real do Portal BASE. Substitui os dados atuais.
      * sourceInfo: { label, url, syncedAt, ... } mostrado na interface.
      */
-    setLiveContracts(list, sourceInfo) {
+    setLiveContracts(list, sourceInfo, { persist: shouldPersist = true } = {}) {
       setContracts(list, { source: 'live', importedAt: new Date().toISOString(), sourceInfo });
-      persist();
+      if (shouldPersist) persist();
+      else if (dataFile && fs.existsSync(dataFile)) fs.rmSync(dataFile); // o snapshot tem cache própria
       return this.getMeta();
     },
 

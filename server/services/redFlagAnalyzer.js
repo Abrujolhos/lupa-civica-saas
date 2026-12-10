@@ -116,6 +116,37 @@ export function analyzeContractRedFlags(contracts, overrides = {}) {
     directAwardsByPair.get(key).push(c);
   }
 
+  // Janelas do acumulado: listas do par ordenadas por data, com somas acumuladas,
+  // para responder a cada contrato em O(log n) (dados reais têm pares com milhares de contratos).
+  const windowLists = new Map();
+  function sortedListFor(pairKey, division) {
+    const key = `${pairKey}#${division ?? '*'}`;
+    if (windowLists.has(key)) return windowLists.get(key);
+    const items = (directAwardsByPair.get(pairKey) || [])
+      .filter(o => yearOf(o) !== null)
+      .filter(o => {
+        if (division === null) return true;
+        const od = cpvDivision(o);
+        return od === null || od === division;
+      })
+      .map(o => ({ date: String(o.dataCelebracao).slice(0, 10), value: Number(o.valorEuro) || 0 }))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const prefix = [0];
+    for (const it of items) prefix.push(prefix[prefix.length - 1] + it.value);
+    const list = { dates: items.map(i => i.date), prefix };
+    windowLists.set(key, list);
+    return list;
+  }
+  const lowerBound = (arr, x) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < x) lo = m + 1; else hi = m; } return lo; };
+  const upperBound = (arr, x) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= x) lo = m + 1; else hi = m; } return lo; };
+  function cumulativeWindow(c, year, division) {
+    const { dates, prefix } = sortedListFor(pairKeyOf(c), division);
+    const from = lowerBound(dates, `${year - config.cumulativeWindowYears + 1}-01-01`);
+    const to = upperBound(dates, String(c.dataCelebracao).slice(0, 10));
+    const count = Math.max(0, to - from);
+    return { count, sum: count ? prefix[to] - prefix[from] : 0 };
+  }
+
   return contracts.map(c => {
     let riskScore = config.baseScore;
     const flags = [];
@@ -169,22 +200,16 @@ export function analyzeContractRedFlags(contracts, overrides = {}) {
     const year = yearOf(c);
     if (direct && year !== null && pairHistory.length > 1) {
       const division = cpvDivision(c);
-      const window = pairHistory.filter(other => {
-        const y = yearOf(other);
-        if (y === null || y > year || y <= year - config.cumulativeWindowYears) return false;
-        if (new Date(other.dataCelebracao) > new Date(c.dataCelebracao)) return false;
-        const otherDivision = cpvDivision(other);
-        return division === null || otherDivision === null || division === otherDivision;
-      });
-      const cumulative = window.reduce((sum, other) => sum + (Number(other.valorEuro) || 0), 0);
+      const window = cumulativeWindow(c, year, division);
+      const { count: windowCount, sum: cumulative } = window;
       const limit = directAwardLimitFor(c, config);
-      if (window.length > 1 && cumulative >= limit) {
+      if (windowCount > 1 && cumulative >= limit) {
         riskScore += config.weights.ACUMULADO_ACIMA_LIMITE;
         flags.push({
           code: 'ACUMULADO_ACIMA_LIMITE',
           severity: 'HIGH',
           title: 'Acumulado de Ajustes Diretos Acima do Limite',
-          desc: `Somando ${window.length} ajustes diretos entre este par (${year - config.cumulativeWindowYears + 1}–${year}${division ? `, CPV ${division}` : ''}), o acumulado é ${formatEuro(cumulative)}, acima do limite de ${formatEuro(limit)}.`
+          desc: `Somando ${windowCount} ajustes diretos entre este par (${year - config.cumulativeWindowYears + 1}–${year}${division ? `, CPV ${division}` : ''}), o acumulado é ${formatEuro(cumulative)}, acima do limite de ${formatEuro(limit)}.`
         });
       }
     }

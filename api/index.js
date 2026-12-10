@@ -16,7 +16,7 @@ const settings = createSettingsStore({ file: '/tmp/lupa-civica/settings.json' })
 
 // Dados reais por defeito: ao arrancar a instância, carrega o snapshot semanal
 // dos dados oficiais (IMPIC / dados.gov.pt). Os pedidos esperam por este passo.
-const snapshotSync = createSnapshotSync({ store });
-const ready = store.getMeta().source === 'demo' ? snapshotSync.runAndWait() : Promise.resolve();
+const snapshotSync = createSnapshotSync({ store, cacheFile: '/tmp/lupa-civica/snapshot.json.gz' });
+const ready = store.getMeta().source === 'demo' ? snapshotSync.loadInitial() : Promise.resolve();
 
 export default createApp({ store, settings, snapshotSync, ready, serveFrontend: false, demoMode: true });

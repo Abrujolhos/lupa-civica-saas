@@ -5,6 +5,8 @@
  *
  * Fases visíveis na interface: a descarregar -> a ler -> a analisar -> concluído.
  */
+import fs from 'fs';
+import path from 'path';
 import zlib from 'zlib';
 import { promisify } from 'util';
 
@@ -13,7 +15,12 @@ const gunzip = promisify(zlib.gunzip);
 export const DEFAULT_SNAPSHOT_URL = process.env.SNAPSHOT_URL
   || 'https://raw.githubusercontent.com/Abrujolhos/lupa-civica-saas/dados/contracts.json.gz';
 
-export function createSnapshotSync({ store, url = DEFAULT_SNAPSHOT_URL, fetchImpl = globalThis.fetch, timeoutMs = 120000 } = {}) {
+/**
+ * cacheFile: cópia local do snapshot comprimido. No arranque, a app lê-a em vez de
+ * descarregar de novo (e funciona sem internet). Não se grava o JSON completo
+ * (centenas de MB) em data/contracts.json.
+ */
+export function createSnapshotSync({ store, url = DEFAULT_SNAPSHOT_URL, fetchImpl = globalThis.fetch, timeoutMs = 120000, cacheFile = null } = {}) {
   let state = { running: false, phase: 'idle' };
   let current = null;
   const set = patch => { state = { ...state, ...patch }; };
@@ -42,6 +49,20 @@ export function createSnapshotSync({ store, url = DEFAULT_SNAPSHOT_URL, fetchImp
         clearTimeout(timer);
       }
 
+      await apply(buffer, t0);
+      if (cacheFile) {
+        fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+        fs.writeFileSync(cacheFile, buffer);
+      }
+    } catch (err) {
+      set({ running: false, phase: 'erro', finishedAt: new Date().toISOString(), error: `${err.message}. Os dados anteriores foram mantidos.` });
+    } finally {
+      current = null;
+    }
+    return state;
+  }
+
+  async function apply(buffer, t0, fromCache = false) {
       set({ phase: 'a ler' });
       const json = JSON.parse((await gunzip(buffer)).toString('utf8'));
       if (!Array.isArray(json.contracts) || !json.contracts.length) throw new Error('Snapshot sem contratos');
@@ -58,14 +79,21 @@ export function createSnapshotSync({ store, url = DEFAULT_SNAPSHOT_URL, fetchImp
         periodFrom: meta.periodFrom || null,
         periodTo: meta.periodTo || null,
         resources: meta.resources || []
-      });
+      }, { persist: false });
       store.getAnalyzed(); // calcula já os alertas, para a interface abrir rápido
       set({
         running: false, phase: 'concluído', finishedAt: new Date().toISOString(),
-        result: { contracts: json.contracts.length, seconds: Math.round((Date.now() - t0) / 100) / 10, generatedAt: meta.generatedAt, periodTo: meta.periodTo }
+        result: { contracts: json.contracts.length, seconds: Math.round((Date.now() - t0) / 100) / 10, generatedAt: meta.generatedAt, periodTo: meta.periodTo, fromCache }
       });
+  }
+
+  async function loadCached() {
+    const t0 = Date.now();
+    set({ running: true, phase: 'a ler', startedAt: new Date().toISOString(), finishedAt: null, error: null, result: null });
+    try {
+      await apply(fs.readFileSync(cacheFile), t0, true);
     } catch (err) {
-      set({ running: false, phase: 'erro', finishedAt: new Date().toISOString(), error: `${err.message}. Os dados anteriores foram mantidos.` });
+      set({ running: false, phase: 'erro', finishedAt: new Date().toISOString(), error: `Cache local ilegível: ${err.message}` });
     } finally {
       current = null;
     }
@@ -74,6 +102,14 @@ export function createSnapshotSync({ store, url = DEFAULT_SNAPSHOT_URL, fetchImp
 
   return {
     getStatus: () => state,
+    hasCache: () => Boolean(cacheFile && fs.existsSync(cacheFile)),
+    /** Arranque: usa a cópia local se existir; senão descarrega. */
+    async loadInitial() {
+      if (!current) current = this.hasCache() ? loadCached() : run();
+      await current;
+      if (state.error && this.hasCache()) { current = run(); await current; }
+      return state;
+    },
     start() { if (!current) current = run(); return state; },
     async runAndWait() { if (!current) current = run(); await current; return state; }
   };
