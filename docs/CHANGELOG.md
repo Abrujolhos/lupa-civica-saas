@@ -3,6 +3,7 @@
 ## [Unreleased] — 2026-12-09
 
 ### Added
+- **Interface em português e inglês**: botão PT | EN no topo (escolha guardada no browser; também `?lang=en` no endereço). Alertas com `titleEn`/`descEn`, análise com IA e heurística em inglês (`lang` em `POST /api/ai/analyze-contract`), dossiê em inglês (`GET /api/dossier?lang=en`), página `/about.html`.
 - **Dados reais oficiais por defeito**: snapshot semanal dos ficheiros do IMPIC em dados.gov.pt (ajustes diretos do ano atual e anterior, ~208 mil contratos), construído pelo GitHub Actions (`scripts/build-snapshot.js`, `.github/workflows/dados-semanais.yml`) e publicado no ramo `dados`. A app carrega-o no arranque (Vercel e local) e com o botão **Atualizar dados oficiais** (`POST /api/sync/oficial`). Cópia local em `data/snapshot.json.gz`.
 - Importador: formato real dos ficheiros do IMPIC (entidades `nifEntContrato=…|descEntContrato=…`, datas em série do Excel, CPV `cpvID=…`, regime, concorrentes, PME, região NUTS).
 - Recolha em tempo real do Portal BASE (`server/adapters/baseLiveClient.js`, `server/services/liveSync.js`): ajustes diretos publicados nos últimos N dias e detalhe (NIF, CPV, regime, fundamentação, concorrentes) dos contratos com indícios.

@@ -30,3 +30,32 @@ export const dossier = {
       anonymization: "Nomes de pessoas individuais associados a entidades públicas são anonimizados quando não revestem cargo público relevante ou titularidade societária superior a 5%."
     }
   };
+
+/** Versão inglesa do mesmo conteúdo (GET /api/dossier?lang=en). */
+export const dossierEn = {
+  projectVision: "Lupa Cívica is an open-source platform for algorithmic transparency and graph analysis that cross-references Portuguese public procurement data (Portal BASE, company tax IDs, Official Gazette). It helps investigative journalists, NGOs and citizens spot corruption-risk patterns, possible splitting of expenditure and influence networks in seconds.",
+  fundingRequested: 75000,
+  grantTargets: [
+    { entity: "Calouste Gulbenkian Foundation", grantName: "Democracy & Civic Transparency Projects", maxBudget: 35000, status: "Ready to submit", deadline: "October 2026" },
+    { entity: "Luminate Group", grantName: "Financial Transparency & Investigative Tech", maxBudget: 40000, status: "Eligible", deadline: "Rolling" },
+    { entity: "European Union (Civitates)", grantName: "Public Interest Technology & Independent Media", maxBudget: 50000, status: "Open", deadline: "November 2026" }
+  ],
+  budgetAllocation: [
+    { category: "Core development & risk algorithms (Python/Node)", amount: 38000, desc: "Portal BASE integration, statistics and network graph." },
+    { category: "Graph database (Neo4j / PostgreSQL)", amount: 12000, desc: "Local servers and fast, secure storage." },
+    { category: "Legal shield & GDPR opinions", amount: 9000, desc: "GDPR Art. 6 compliance and legal safeguards against defamation claims." },
+    { category: "Dashboard UI/UX & graph viewer", amount: 10000, desc: "High-quality design and civic accessibility." },
+    { category: "Local infrastructure & security", amount: 6000, desc: "Encryption of sensitive data and security audit." }
+  ],
+  milestones: [
+    { quarter: "Q1 2026", goal: "Continuous Portal BASE ingestion & tax ID registry", deliverable: "Extraction API and graph updates." },
+    { quarter: "Q2 2026", goal: "Beta release for investigative newsrooms", deliverable: "Platform deployed in 5 media organisations." },
+    { quarter: "Q3 2026", goal: "AI module & extension to other EU countries", deliverable: "Modular connectors for TED (EU Tenders Electronic Daily)." },
+    { quarter: "Q4 2026", goal: "Annual civic audit & open report", deliverable: "National report on public procurement risks." }
+  ],
+  complianceFramework: {
+    legalGrounds: "Data processing under Article 6(1)(f) GDPR (legitimate interest in civic transparency and press freedom). Only public, official sources are processed (Portal BASE / company tax IDs).",
+    antiLibelShield: "Risk indicators are strictly statistical (e.g. 'Statistical risk 85/100'); entities or people are never labelled as 'guilty' or 'corrupt', which protects users from litigation.",
+    anonymization: "Names of individuals linked to public bodies are anonymised when they do not hold a relevant public office or more than 5% of a company."
+  }
+};

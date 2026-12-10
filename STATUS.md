@@ -7,6 +7,7 @@ Fonte de verdade do estado real. Prevalece sobre roadmaps antigos. Última atual
 | Funcionalidade | Evidência |
 | --- | --- |
 | Dados reais oficiais (IMPIC, dados.gov.pt): snapshot semanal de ~208 mil ajustes diretos 2025–2026, carregado no arranque e pelo botão "Atualizar dados oficiais" | GitHub Actions `dados-semanais` (execução de 2026-12-10: 226 842 + 248 420 linhas lidas); `test/liveSync.test.js`; verificado no browser (local e preview Vercel: 208 382 contratos, atualização em 18 s) |
+| Interface em português e inglês (PT/EN), incluindo alertas, análise IA, dossiê e página Sobre/About | `test/liveSync.test.js` (alertas e análise em inglês); verificado no browser (2026-12-10) |
 | Recolha em tempo real do Portal BASE (experimental, só API) (ajustes diretos dos últimos N dias + detalhe dos contratos com indícios), persistida | `test/liveSync.test.js` (9 testes, formato real das respostas recolhido a 2026-12-09); pedidos reais ao portal verificados no browser a 2026-12-09 |
 | Limites do ajuste direto do CCP revisto (DL 177/2026) por regime/data | `test/liveSync.test.js` |
 | Servidor arranca num clone limpo (`npm ci && npm run dev`) | Verificado em 2026-12-01; antes falhava por falta de `axios` |
@@ -25,7 +26,7 @@ Fonte de verdade do estado real. Prevalece sobre roadmaps antigos. Última atual
 | Reportar problema/sugestão (templates de issues + link na UI) | `.github/ISSUE_TEMPLATE/` |
 | Página de apresentação `/sobre.html` | Verificada em Chrome headless |
 
-Total: 49 testes, todos a passar.
+Total: 50 testes, todos a passar.
 
 ## Conformidade com a checklist de produto Hey.AI
 

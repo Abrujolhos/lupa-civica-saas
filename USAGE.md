@@ -48,7 +48,11 @@ Liga cada entidade adjudicante às empresas a quem adjudicou. Com muitos dados, 
 
 Clique no botão **API** no topo e escolha o fornecedor (Groq, OpenAI, OpenRouter ou Ollama local), o modelo e a chave.
 
-## 6. Atalhos
+## 6. Idioma
+
+Botão **PT | EN** no topo. A escolha fica gravada no browser. Para abrir diretamente em inglês: `https://lupa-civica-saas.vercel.app/?lang=en`. Os dados dos contratos (objeto, CPV, nomes) ficam no original, em português.
+
+## 7. Atalhos
 
 - `Ctrl + K`: pesquisa rápida e navegação.
 

@@ -184,3 +184,15 @@ test('snapshot oficial: descarrega, carrega e mostra a fonte', async () => {
   assert.match(bad.error, /HTTP 404.*mantidos/);
   assert.equal(store.getMeta().count, 2, 'os dados anteriores ficam');
 });
+
+test('alertas e análise heurística em inglês', async () => {
+  const llm = (await import('../server/services/llmService.js')).default;
+  const base = { tipoProcedimento: 'Ajuste Direto Regime Geral', adjudicante: 'Município A', nifAdjudicante: '500000001', adjudicatario: 'Empresa B', nifAdjudicatario: '509000001', tipoContrato: 'Aquisição de serviços' };
+  const [c] = analyzeContractRedFlags([{ ...base, id: 'x', valorEuro: 74000, dataCelebracao: '2026-11-01' }]);
+  const flag = c.flags.find(f => f.code === 'FRACIONAMENTO_LIMITE');
+  assert.match(flag.titleEn, /Direct-Award Legal Limit/);
+  assert.match(flag.descEn, /€74,000/);
+  const text = llm.generateFallbackAnalysis(c, false, 'en');
+  assert.match(text, /Auditor's assessment/);
+  assert.doesNotMatch(text, /Parecer/);
+});

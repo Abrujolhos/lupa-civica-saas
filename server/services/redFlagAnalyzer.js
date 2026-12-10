@@ -84,6 +84,10 @@ function cpvDivision(contract) {
   return match ? match[1] : null;
 }
 
+function formatEuroEn(value) {
+  return `€${Number(value || 0).toLocaleString('en-GB', { maximumFractionDigits: 2 })}`;
+}
+
 function formatEuro(value) {
   return `€${Number(value || 0).toLocaleString('pt-PT', { maximumFractionDigits: 2 })}`;
 }
@@ -162,7 +166,9 @@ export function analyzeContractRedFlags(contracts, overrides = {}) {
           code: 'EMP_RECENTE',
           severity: 'HIGH',
           title: 'Empresa Recém-Criada',
-          desc: `A empresa foi constituída ${diffDays} dias antes da celebração do contrato de ${formatEuro(value)} (limiar: ${config.recentCompanyMaxDays} dias).`
+          desc: `A empresa foi constituída ${diffDays} dias antes da celebração do contrato de ${formatEuro(value)} (limiar: ${config.recentCompanyMaxDays} dias).`,
+          titleEn: 'Newly Created Company',
+          descEn: `The company was incorporated ${diffDays} days before signing this ${formatEuroEn(value)} contract (threshold: ${config.recentCompanyMaxDays} days).`
         });
       }
     }
@@ -176,7 +182,9 @@ export function analyzeContractRedFlags(contracts, overrides = {}) {
           code: 'FRACIONAMENTO_LIMITE',
           severity: 'MEDIUM',
           title: 'Valor Próximo do Limite Legal de Ajuste Direto',
-          desc: `Contrato de ${formatEuro(value)}, a ${formatEuro(limit - value)} do limite de ${formatEuro(limit)} para ajuste direto (${regimeFor(c, config) === 'ccp2026' ? 'CCP revisto, DL 177/2026' : 'CCP antes da revisão de 2026'}).`
+          desc: `Contrato de ${formatEuro(value)}, a ${formatEuro(limit - value)} do limite de ${formatEuro(limit)} para ajuste direto (${regimeFor(c, config) === 'ccp2026' ? 'CCP revisto, DL 177/2026' : 'CCP antes da revisão de 2026'}).`,
+          titleEn: 'Value Just Below the Direct-Award Legal Limit',
+          descEn: `A ${formatEuroEn(value)} contract, ${formatEuroEn(limit - value)} below the ${formatEuroEn(limit)} legal limit for direct awards (${regimeFor(c, config) === 'ccp2026' ? 'revised Public Procurement Code, Decree-Law 177/2026' : 'Public Procurement Code before the 2026 revision'}).`
         });
       }
     }
@@ -190,7 +198,9 @@ export function analyzeContractRedFlags(contracts, overrides = {}) {
         code: 'RECORRENCIA_AJUSTES',
         severity: 'MEDIUM',
         title: 'Recorrência de Ajustes Diretos',
-        desc: `Existem ${pairHistory.length} contratos por ajuste direto entre esta entidade e esta empresa nos dados carregados.`
+        desc: `Existem ${pairHistory.length} contratos por ajuste direto entre esta entidade e esta empresa nos dados carregados.`,
+        titleEn: 'Repeated Direct Awards',
+        descEn: `There are ${pairHistory.length} direct-award contracts between this public body and this company in the loaded data.`
       });
     }
 
@@ -209,7 +219,9 @@ export function analyzeContractRedFlags(contracts, overrides = {}) {
           code: 'ACUMULADO_ACIMA_LIMITE',
           severity: 'HIGH',
           title: 'Acumulado de Ajustes Diretos Acima do Limite',
-          desc: `Somando ${windowCount} ajustes diretos entre este par (${year - config.cumulativeWindowYears + 1}–${year}${division ? `, CPV ${division}` : ''}), o acumulado é ${formatEuro(cumulative)}, acima do limite de ${formatEuro(limit)}.`
+          desc: `Somando ${windowCount} ajustes diretos entre este par (${year - config.cumulativeWindowYears + 1}–${year}${division ? `, CPV ${division}` : ''}), o acumulado é ${formatEuro(cumulative)}, acima do limite de ${formatEuro(limit)}.`,
+          titleEn: 'Cumulative Direct Awards Above the Limit',
+          descEn: `Adding up ${windowCount} direct awards between this pair (${year - config.cumulativeWindowYears + 1}–${year}${division ? `, CPV ${division}` : ''}), the total is ${formatEuroEn(cumulative)}, above the ${formatEuroEn(limit)} limit.`
         });
       }
     }

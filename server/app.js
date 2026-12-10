@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { buildGraphFromContracts } from './services/graphEngine.js';
 import { importContractsFile } from './adapters/baseOpenDataImporter.js';
 import llmService from './services/llmService.js';
-import { dossier } from './content/dossier.js';
+import { dossier, dossierEn } from './content/dossier.js';
 import { createSettingsStore } from './services/settingsStore.js';
 import { rateLimit } from './middleware/rateLimit.js';
 import { createLiveSync, SYNC_DEFAULTS } from './services/liveSync.js';
@@ -202,9 +202,9 @@ export function createApp({
 
   app.post('/api/ai/analyze-contract', heavyLimit, async (req, res) => {
     try {
-      const { contract, customPrompt } = req.body || {};
+      const { contract, customPrompt, lang } = req.body || {};
       if (!contract) return res.status(400).json({ error: 'Dados do contrato em falta.' });
-      const analysis = await llmService.analyzeContract(contract, customPrompt);
+      const analysis = await llmService.analyzeContract(contract, customPrompt, lang === 'en' ? 'en' : 'pt');
       settings.recordAnalysis();
       res.json({ analysis });
     } catch (err) {
@@ -214,7 +214,7 @@ export function createApp({
   });
 
   app.get('/api/dossier', (req, res) => {
-    res.json(dossier);
+    res.json(req.query.lang === 'en' ? dossierEn : dossier);
   });
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint não encontrado.' }));
