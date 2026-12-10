@@ -8,6 +8,7 @@ A app arranca com os **dados abertos oficiais de contratação pública** (IMPIC
 
 - **Ver no Portal BASE**, na ficha de cada contrato, abre o registo original.
 - Os dados são atualizados **todas as semanas** (segunda-feira, 05:17 UTC) pelo GitHub Actions (`.github/workflows/dados-semanais.yml`): descarrega os ficheiros oficiais, normaliza-os e publica um snapshot no ramo `dados`.
+- Na demonstração pública (Vercel) a app usa um resumo pré-calculado no mesmo processo semanal: os indicadores contam todos os contratos e a lista mostra os 3000 de maior risco. Localmente carrega todos.
 - **Atualizar dados oficiais** carrega a versão mais recente desse snapshot (cerca de 30 MB; 10–20 s), com o progresso na faixa.
 - Para correr a atualização completa à mão: GitHub → Actions → "Dados semanais" → Run workflow; ou localmente `npm run snapshot` (descarrega cerca de 190 MB do dados.gov.pt).
 - No computador, a última versão fica em `data/snapshot.json.gz` e é usada no arranque seguinte (funciona sem internet).

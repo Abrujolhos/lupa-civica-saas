@@ -87,6 +87,7 @@ export default function App() {
     if (st.phase === 'a descarregar') return t('A descarregar os dados oficiais (IMPIC / dados.gov.pt): {mb} MB...', { mb: ((st.bytes || 0) / 1e6).toFixed(1) });
     if (st.phase === 'a ler') return t('A ler os contratos...');
     if (st.phase === 'a analisar') return t('A calcular os indicadores de risco em {n} contratos...', { n: (st.contracts || 0).toLocaleString(locale) });
+    if (st.phase === 'concluído' && st.result?.precomputed) return t('Dados oficiais atualizados: {n} contratos, versão processada a {date}.', { n: st.result.contracts.toLocaleString(locale), date: new Date(st.result.generatedAt).toLocaleString(locale) });
     if (st.phase === 'concluído' && st.result?.seconds !== undefined) return t('Dados oficiais atualizados: {n} contratos analisados em {s} s.', { n: st.result.contracts.toLocaleString(locale), s: st.result.seconds });
     if (st.phase === 'lista') return t('A recolher do Portal BASE: {n} contratos (página {p})...', { n: st.fetched || 0, p: st.pagesDone || 0 });
     if (st.phase === 'detalhe') return t('A obter detalhe dos contratos com indícios: {d}/{t}...', { d: st.detailsDone || 0, t: st.detailsPlanned || 0 });

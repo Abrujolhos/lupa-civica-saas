@@ -196,3 +196,25 @@ test('alertas e análise heurística em inglês', async () => {
   assert.match(text, /Auditor's assessment/);
   assert.doesNotMatch(text, /Parecer/);
 });
+
+test('resumo pré-calculado (demonstração pública): totais de todos, lista dos de maior risco', async () => {
+  const zlib = await import('zlib');
+  const { createSnapshotSync } = await import('../server/services/snapshotSync.js');
+  const { computeDataAnalytics } = await import('../server/services/analytics.js');
+  const base = { tipoProcedimento: 'Ajuste Direto Regime Geral', adjudicante: 'Município A', nifAdjudicante: '500000001', adjudicatario: 'Empresa B', nifAdjudicatario: '509000001' };
+  const all = analyzeContractRedFlags([
+    { ...base, id: 'a', valorEuro: 19900, dataCelebracao: '2025-05-01' },
+    { ...base, id: 'b', valorEuro: 19800, dataCelebracao: '2025-06-01' },
+    { ...base, id: 'c', valorEuro: 500, dataCelebracao: '2025-06-01', nifAdjudicatario: '509000002' }
+  ]).sort((x, y) => y.riskScore - x.riskScore);
+  const analytics = computeDataAnalytics(all);
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ meta: { generatedAt: '2026-12-07T05:30:00Z', periodTo: '2026-12-05' }, analytics, top: all.slice(0, 2) })));
+  const store = createContractStore({ dataFile: tmpFile() });
+  const sync = createSnapshotSync({ store, summary: true, url: 'x', fetchImpl: async () => new Response(gz) });
+  const status = await sync.runAndWait();
+  assert.equal(status.result.precomputed, true);
+  assert.equal(store.getMeta().count, 3, 'total de todos os contratos');
+  assert.equal(store.getMeta().loadedContracts, 2);
+  assert.equal(store.getPrecomputedAnalytics().highRiskCount, analytics.highRiskCount);
+  assert.equal(store.getSortedByRisk()[0].id, all[0].id);
+});

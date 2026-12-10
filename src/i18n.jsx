@@ -44,6 +44,7 @@ const EN = {
   'Não foi possível ligar ao servidor (npm run dev:server).': 'Could not reach the server (npm run dev:server).',
   'A descarregar os dados oficiais (IMPIC / dados.gov.pt): {mb} MB...': 'Downloading official data (IMPIC / dados.gov.pt): {mb} MB...',
   'A ler os contratos...': 'Reading contracts...',
+  'Dados oficiais atualizados: {n} contratos, versão processada a {date}.': 'Official data refreshed: {n} contracts, version processed on {date}.',
   'A calcular os indicadores de risco em {n} contratos...': 'Computing risk indicators for {n} contracts...',
   'Dados oficiais atualizados: {n} contratos analisados em {s} s.': 'Official data refreshed: {n} contracts analysed in {s} s.',
   'A recolher do Portal BASE: {n} contratos (página {p})...': 'Collecting from Portal BASE: {n} contracts (page {p})...',

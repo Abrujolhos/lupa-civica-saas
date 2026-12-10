@@ -12,6 +12,7 @@ import { createSettingsStore } from './services/settingsStore.js';
 import { rateLimit } from './middleware/rateLimit.js';
 import { createLiveSync, SYNC_DEFAULTS } from './services/liveSync.js';
 import { createSnapshotSync } from './services/snapshotSync.js';
+import { computeDataAnalytics } from './services/analytics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -77,32 +78,11 @@ export function createApp({
   });
 
   app.get('/api/analytics', (req, res) => {
-    const analyzed = store.getAnalyzed();
-    const total = analyzed.length;
-    const sum = list => list.reduce((acc, c) => acc + (Number(c.valorEuro) || 0), 0);
-    const high = analyzed.filter(c => c.riskLevel === 'ELEVADO');
-    const medium = analyzed.filter(c => c.riskLevel === 'MÉDIO');
-    const low = analyzed.filter(c => c.riskLevel === 'BAIXO');
-
-    const procedureBreakdown = {};
-    const flagBreakdown = {};
-    for (const c of analyzed) {
-      const p = c.tipoProcedimento || 'Desconhecido';
-      procedureBreakdown[p] = (procedureBreakdown[p] || 0) + 1;
-      for (const f of c.flags) flagBreakdown[f.code] = (flagBreakdown[f.code] || 0) + 1;
-    }
-
-    const totalTimeSavedHours = Number(((total * ROI_CONFIG.minutesSavedPerAudit) / 60).toFixed(1));
+    // Resumo pré-calculado (demonstração pública) ou cálculo sobre os contratos carregados.
+    const data = store.getPrecomputedAnalytics?.() || computeDataAnalytics(store.getAnalyzed());
+    const totalTimeSavedHours = Number(((data.totalContracts * ROI_CONFIG.minutesSavedPerAudit) / 60).toFixed(1));
     res.json({
-      totalContracts: total,
-      totalVolumeEuro: sum(analyzed),
-      flaggedVolumeEuro: sum([...high, ...medium]),
-      highRiskCount: high.length,
-      mediumRiskCount: medium.length,
-      lowRiskCount: low.length,
-      highRiskRatio: total ? ((high.length / total) * 100).toFixed(1) : '0.0',
-      procedureBreakdown,
-      flagBreakdown,
+      ...data,
       hourlyRateEuro: ROI_CONFIG.hourlyRateEuro,
       totalTimeSavedHours,
       totalMoneySavedEuro: Number((totalTimeSavedHours * ROI_CONFIG.hourlyRateEuro).toFixed(2)),
