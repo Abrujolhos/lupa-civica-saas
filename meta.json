@@ -1,0 +1,75 @@
+{
+  "generatedAt": "2026-12-10T01:23:26.431Z",
+  "label": "Dados abertos oficiais do Portal BASE (IMPIC), via dados.gov.pt",
+  "url": "https://dados.gov.pt/datasets/contratos-publicos-portal-base-impic-contratos-de-2012-a-2026",
+  "procedure": "Ajustes diretos",
+  "years": [
+    "2026",
+    "2025"
+  ],
+  "periodFrom": "2024-12-06",
+  "periodTo": "2026-12-06",
+  "count": 208382,
+  "resources": [
+    {
+      "title": "contratos2026.xlsx",
+      "url": "https://dados.gov.pt/s/resources/contratos-publicos-portal-base-impic-contratos-de-2012-a-2026/20261206-150029-2a5f76a3/contratos2026.xlsx",
+      "lastModified": "2026-12-06T15:00:29.787000+00:00",
+      "year": "2026"
+    },
+    {
+      "title": "contratos2025.xlsx",
+      "url": "https://dados.gov.pt/s/resources/contratos-publicos-portal-base-impic-contratos-de-2012-a-2026/20261206-150014-e709fe77/contratos2025.xlsx",
+      "lastModified": "2026-12-06T15:00:14.617000+00:00",
+      "year": "2025"
+    }
+  ],
+  "yearStats": {
+    "2025": {
+      "rows": 248420,
+      "kept": 110879,
+      "skipped": 1290,
+      "procedures": {
+        "Ajuste Direto Regime Geral": 110870,
+        "Consulta Prévia": 41842,
+        "Concurso público": 38782,
+        "Ao abrigo de acordo-quadro (art.º 259.º)": 31185,
+        "Ao abrigo de acordo-quadro (art.º 258.º)": 6405,
+        "Setores especiais – isenção parte II": 1415,
+        "Contratação excluída II": 15264,
+        "Consulta Prévia Simplificada": 568,
+        "Concurso limitado por prévia qualificação simplificado": 7,
+        "Concurso limitado por prévia qualificação": 693,
+        "Concurso público simplificado": 53,
+        "Consulta prévia ao abrigo do artigo 7º da Lei n.º 30/2021, de 21.05": 14,
+        "Concurso de conceção simplificado": 1,
+        "Ajuste Direto Regime Geral ao abrigo do artigo 7º da Lei n.º 30/2021, de 21.05": 9,
+        "Procedimento de negociação": 18,
+        "Serviços sociais e outros serviços específicos": 4
+      }
+    },
+    "2026": {
+      "rows": 226842,
+      "kept": 97503,
+      "skipped": 644,
+      "procedures": {
+        "Concurso público": 35489,
+        "Ajuste Direto Regime Geral": 97493,
+        "Consulta Prévia": 34737,
+        "Ao abrigo de acordo-quadro (art.º 259.º)": 32518,
+        "Concurso limitado por prévia qualificação": 538,
+        "Ao abrigo de acordo-quadro (art.º 258.º)": 5692,
+        "Contratação excluída II": 17683,
+        "Setores especiais – isenção parte II": 1272,
+        "Consulta Prévia Simplificada": 722,
+        "Consulta prévia ao abrigo do artigo 7º da Lei n.º 30/2021, de 21.05": 7,
+        "Concurso público simplificado": 22,
+        "Serviços sociais e outros serviços específicos": 1,
+        "Procedimento de negociação": 11,
+        "Ajuste Direto Regime Geral ao abrigo do artigo 7º da Lei n.º 30/2021, de 21.05": 10,
+        "Concurso de conceção simplificado": 2,
+        "Diálogo concorrencial": 1
+      }
+    }
+  }
+}
